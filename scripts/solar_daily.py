@@ -121,7 +121,7 @@ def main():
 
     # 4. publish
     if s["GIT_PUSH"] == "1" and not a.no_push:
-        git(["add", "site/data"], fh)
+        git(["add", "-A"], fh)   # results + any change to the page or code (.gitignore keeps raw data, settings, logs out)
         if git(["diff", "--cached", "--quiet"], fh) == 0:
             log("No dashboard changes to publish.", fh)
         else:
