@@ -1,10 +1,12 @@
 name: Publish dashboard (GitHub Pages)
 
-# The lab PC pushes new results (site/data) every morning; this only publishes them.
+# The lab PC pushes new results (site/data) every morning at 04:00; this only publishes them.
+# Action versions for Node.js 24 (the old v3/v4 Pages actions failed with
+# "No artifacts named github-pages were found").
 on:
   push:
     branches: [main]
-    paths: ["site/**"]
+    paths: ["site/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -14,7 +16,7 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -23,9 +25,9 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/checkout@v5
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
