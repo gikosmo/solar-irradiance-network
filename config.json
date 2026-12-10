@@ -1,0 +1,433 @@
+{
+  "site": {
+    "name": "University of Patras radiometric station",
+    "_comment": "Station coordinates given by the operator (19 Nov 2026). Altitude still approximate.",
+    "latitude": 38.29139,
+    "longitude": 21.78863,
+    "altitude_m": 80,
+    "tracker": "EKO STR-21G/22G/32G series sun tracker + MD-81 shading device"
+  },
+  "remote": {
+    "_comment": "Connection details come from GitHub secrets / env vars: FTP_HOST, FTP_USER, FTP_PASS, FTP_PROTOCOL (ftp|ftps|sftp), FTP_PORT (optional), FTP_BASE_DIR (optional). Never put them in this file.",
+    "default_protocol": "ftps",
+    "timeout_s": 60
+  },
+  "sources": {
+    "pyranometers": {
+      "folder": "solar",
+      "files": [
+        "solar1min_{date:%Y%m%d}.csv"
+      ],
+      "reader": "campbell",
+      "time_column": "Datetime_UTC",
+      "interval_s": 60,
+      "battery_column": "Bat_Min",
+      "subfolders": [
+        "{date:%Y}/{date:%m}",
+        "{date:%Y}",
+        ""
+      ]
+    },
+    "suntracker": {
+      "folder": "suntracker",
+      "files": [
+        "suntracker10sec_{date:%Y%m%d}.csv"
+      ],
+      "reader": "campbell",
+      "time_column": "Datetime_UTC",
+      "interval_s": 10,
+      "battery_column": "Bat_Min",
+      "subfolders": [
+        "{date:%Y}/{date:%m}",
+        "{date:%Y}",
+        ""
+      ]
+    },
+    "eko_global": {
+      "folder": "eko-ms711",
+      "files": [
+        "eko_ms711_{date:%Y%m%d}{hour:02d}.CSV"
+      ],
+      "reader": "eko_ms711",
+      "interval_s": 60,
+      "time_label": "start",
+      "_comment": "MS-711 timestamps mark the START of the minute (found by cross-correlation with the tracker: -1 min) -> shifted +1 min to match the loggers' end-of-interval convention.",
+      "daytime_only": true,
+      "subfolders": [
+        "{date:%Y}/{date:%m}",
+        "{date:%Y}",
+        ""
+      ]
+    },
+    "eko_dni": {
+      "folder": "eko-ms711-dni",
+      "files": [
+        "eko_ms711_dni_{date:%Y%m%d}{hour:02d}.CSV"
+      ],
+      "reader": "eko_ms711",
+      "interval_s": 60,
+      "time_label": "start",
+      "daytime_only": true,
+      "subfolders": [
+        "{date:%Y}/{date:%m}",
+        "{date:%Y}",
+        ""
+      ]
+    }
+  },
+  "reference": {
+    "_comment": "Reference station used to check every other instrument: tracker DNI + shaded DHI + GHI pyranometer (BSRN-style 3-component closure).",
+    "ghi": "GHI",
+    "dni": "DNI_MS57",
+    "dhi": "DHI_MS80"
+  },
+  "instruments": [
+    {
+      "id": "GHI",
+      "name": "Global pyranometer (GHI)",
+      "source": "pyranometers",
+      "column": "GHI_Avg",
+      "quantity": "ghi",
+      "check_against": "ghi_composite",
+      "limits": "ghi",
+      "model": "Kipp & Zonen CM10 (to confirm)",
+      "serial": null,
+      "compare_label": [
+        "DNI·cosZ + DHI [MS-57 + MS-80]",
+        "GHI [GHI pyranometer]"
+      ],
+      "display_inverted": true
+    },
+    {
+      "id": "DNI_MS57",
+      "name": "Pyrheliometer EKO MS-57 (DNI, on STR tracker)",
+      "source": "suntracker",
+      "column": "DNI_MS57_Avg",
+      "quantity": "dni",
+      "check_against": "dni_from_ghi_dhi",
+      "limits": "dni",
+      "model": "EKO MS-57 (ISO 9060:2018 Class A)",
+      "serial": "S20060.20",
+      "compare_label": [
+        "(GHI − DHI)/cosZ [GHI pyranometer − MS-80]",
+        "DNI [MS-57]"
+      ],
+      "display_inverted": true
+    },
+    {
+      "id": "DHI_MS80",
+      "name": "Shaded pyranometer EKO MS-80 (DHI, MD-81 shading ball)",
+      "source": "suntracker",
+      "column": "DHI_MS80_Avg",
+      "quantity": "dhi",
+      "check_against": "dhi_from_ghi_dni",
+      "limits": "dhi",
+      "temp_column": "MS80_temp_C_Avg",
+      "model": "EKO MS-80 (ISO 9060:2018 Class A)",
+      "serial": "S21023059",
+      "tolerance": "loose",
+      "compare_label": [
+        "GHI − DNI·cosZ [GHI pyranometer − MS-57]",
+        "DHI [MS-80]"
+      ],
+      "display_inverted": true
+    },
+    {
+      "id": "DHI_RING",
+      "name": "Shaded pyranometer (DHI, pyranometer stand)",
+      "source": "pyranometers",
+      "column": "DHI_Avg",
+      "quantity": "dhi",
+      "check_against": "dhi_ref",
+      "limits": "dhi",
+      "tolerance": "loose",
+      "model": "Kipp & Zonen CM10 (to confirm)",
+      "serial": null,
+      "compare_label": [
+        "DHI [stand pyranometer]",
+        "DHI [MS-80]"
+      ],
+      "display_inverted": false
+    },
+    {
+      "id": "DIRECT_SS",
+      "name": "DNI calculated by logger: (GHI − DHI stand)/cosZ",
+      "source": "pyranometers",
+      "column": "Irrad_Direct_Avg",
+      "quantity": "dni_calc",
+      "check_against": "dni_ref",
+      "limits": null,
+      "tolerance": "rough",
+      "model": "derived (not a sensor)",
+      "serial": null,
+      "derived": true,
+      "compare_label": [
+        "Irrad_Direct [logger: GHI − stand DHI]",
+        "DNI [MS-57]"
+      ],
+      "display_inverted": false
+    },
+    {
+      "id": "GTI",
+      "name": "Tilted pyranometer GTI (≈45°, S — to confirm)",
+      "source": "pyranometers",
+      "column": "GTI_Avg",
+      "quantity": "gti",
+      "check_against": "poa_model",
+      "tilt": 45,
+      "azimuth": 180,
+      "limits": null,
+      "tolerance": "loose",
+      "model": "Kipp & Zonen CM10 (to confirm)",
+      "serial": null,
+      "compare_label": [
+        "Perez model [MS-57 + MS-80 + GHI pyranometer]",
+        "GTI [tilted pyranometer]"
+      ],
+      "display_inverted": true,
+      "enabled": false,
+      "disabled_reason": "Tilted-plane check (Perez transposition) is PV-monitoring practice, not BSRN / IEA PVPS T16; removed from the dashboard on request (19 Nov 2026). Set enabled=true to restore."
+    },
+    {
+      "id": "GTISW",
+      "name": "Tilted pyranometer GTI-SW (≈40°, SW — to confirm)",
+      "source": "pyranometers",
+      "column": "GTISW_Avg",
+      "quantity": "gti",
+      "check_against": "poa_model",
+      "tilt": 40,
+      "azimuth": 225,
+      "limits": null,
+      "tolerance": "loose",
+      "model": "Kipp & Zonen CM10 (to confirm)",
+      "serial": null,
+      "compare_label": [
+        "Perez model [MS-57 + MS-80 + GHI pyranometer]",
+        "GTI-SW [tilted pyranometer]"
+      ],
+      "display_inverted": true,
+      "enabled": false,
+      "disabled_reason": "Tilted-plane check (Perez transposition) is PV-monitoring practice, not BSRN / IEA PVPS T16; removed from the dashboard on request (19 Nov 2026). Set enabled=true to restore."
+    },
+    {
+      "id": "EKO_GLOBAL",
+      "name": "Spectroradiometer EKO MS-711N global (300–1100 nm)",
+      "source": "eko_global",
+      "column": "integrated",
+      "quantity": "spectral_ghi",
+      "check_against": "spectral_ghi",
+      "limits": null,
+      "tolerance": "loose",
+      "temp_column": "sensor_temp",
+      "model": "EKO MS-711N",
+      "serial": "EX23201.02",
+      "compare_label": [
+        "Estimated broadband [MS-711 global]",
+        "GHI [GHI pyranometer]"
+      ],
+      "display_inverted": false
+    },
+    {
+      "id": "EKO_DNI",
+      "name": "Spectroradiometer EKO MS-711N DNI (collimation tube, 300–1100 nm)",
+      "source": "eko_dni",
+      "column": "integrated",
+      "quantity": "spectral_dni",
+      "check_against": "spectral_dni",
+      "limits": null,
+      "tolerance": "loose",
+      "temp_column": "sensor_temp",
+      "model": "EKO MS-711N-DNI",
+      "serial": "EX23086.01",
+      "compare_label": [
+        "Estimated broadband [MS-711 DNI]",
+        "DNI [MS-57]"
+      ],
+      "display_inverted": false
+    }
+  ],
+  "baseline": {
+    "_comment": "Normal ratio of each instrument to its reference, plus its normal AM/PM asymmetry. Filled by scripts/calibrate_baseline.py. Re-run after re-calibration / replacement.",
+    "period": "2026-11-11 → 2026-11-18",
+    "ratio": {
+      "GHI": 1.0201,
+      "DNI_MS57": 0.9614,
+      "DHI_MS80": 0.9718,
+      "DHI_RING": 0.8922,
+      "DIRECT_SS": 1.1272,
+      "GTI": 1.0101,
+      "GTISW": 1.0189,
+      "EKO_GLOBAL": 1.1256,
+      "EKO_DNI": 0.8995
+    },
+    "ampm": {
+      "GHI": 0.54,
+      "DNI_MS57": -0.76,
+      "DHI_MS80": -1.95,
+      "DHI_RING": -1.46,
+      "DIRECT_SS": 4.75,
+      "GTI": 0.96,
+      "GTISW": 2.66,
+      "EKO_GLOBAL": 1.65,
+      "EKO_DNI": -0.19
+    },
+    "ratio_clear": {
+      "GHI": 1.0244,
+      "DNI_MS57": 0.9628,
+      "DHI_MS80": 0.9325,
+      "DHI_RING": 0.874,
+      "DIRECT_SS": 1.0579,
+      "GTI": 0.9931,
+      "GTISW": 1.0114,
+      "EKO_GLOBAL": 1.0875,
+      "EKO_DNI": 0.8959
+    },
+    "pairs": {
+      "GHI/EKO_GLOBAL": {
+        "ratio": 1.139,
+        "ampm": -1.61,
+        "days": 6
+      },
+      "DNI_MS57/EKO_DNI": {
+        "ratio": 1.444,
+        "ampm": -0.26,
+        "days": 6
+      },
+      "DHI_MS80/DHI_RING": {
+        "ratio": 1.1441,
+        "ampm": 1.48,
+        "days": 6
+      }
+    },
+    "closure_regression": {
+      "b_direct": 1.0331,
+      "b_diffuse": 1.0227,
+      "days": 7
+    },
+    "spectral": {
+      "EKO_GLOBAL": {
+        "o2a_nm": 762.865,
+        "h2o_nm": 936.295,
+        "share_uv_ratio": 1.052,
+        "share_vis_ratio": 1.0498,
+        "share_nir_ratio": 1.0019,
+        "days": 8
+      },
+      "EKO_DNI": {
+        "o2a_nm": 763.41,
+        "h2o_nm": 936.46,
+        "share_uv_ratio": 1.0801,
+        "share_vis_ratio": 1.0894,
+        "share_nir_ratio": 0.9765,
+        "days": 8
+      }
+    },
+    "closure_regression_ampm": {
+      "d_direct_pct": 0.81,
+      "d_diffuse_pct": 0.42,
+      "days": 5
+    }
+  },
+  "thresholds": {
+    "strict": {
+      "ratio_warning_pct": 3.0,
+      "ratio_fault_pct": 7.0,
+      "ampm_warning_pct": 3.0,
+      "ampm_fault_pct": 6.0
+    },
+    "loose": {
+      "ratio_warning_pct": 6.0,
+      "ratio_fault_pct": 12.0,
+      "ampm_warning_pct": 6.0,
+      "ampm_fault_pct": 12.0
+    },
+    "night_offset_warning_wm2": 5.0,
+    "night_offset_fault_wm2": 12.0,
+    "night_zenith_deg": 98,
+    "day_zenith_max_deg": 80,
+    "ampm_zenith_max_deg": 75,
+    "min_reference_wm2": 50,
+    "min_points_ratio": 60,
+    "min_clear_points_each_side": 20,
+    "completeness_warning_pct": 95,
+    "completeness_fault_pct": 50,
+    "limit_violation_warning_pct": 0.5,
+    "limit_violation_fault_pct": 5.0,
+    "lag_warning_min": 2,
+    "battery_warning_v": 12.0,
+    "sensor_temp_tolerance_c": 2.5,
+    "spectro_setpoint_c": 25.0,
+    "trend_soiling_pct_per_day": -0.4,
+    "trend_min_total_drop_pct": 2.0,
+    "cleaning_jump_pct": 1.5,
+    "min_clear_points_ratio": 30,
+    "rough": {
+      "ratio_warning_pct": 10.0,
+      "ratio_fault_pct": 20.0,
+      "ampm_warning_pct": 15.0,
+      "ampm_fault_pct": 25.0
+    },
+    "_tolerance_comment": "strict = Class A reference sensors; loose = sensors compared through a model or derived reference; rough = sunshine/derived DNI sensors",
+    "spectral_line_shift_warning_nm": 1.0,
+    "spectral_line_shift_fault_nm": 2.0,
+    "spectral_band_warning_pct": 10.0,
+    "spectral_band_fault_pct": 20.0,
+    "spectral_negative_warning_pct": 2.0,
+    "spectral_closure_warning_pct": 5.0
+  },
+  "clear_sky_detection": {
+    "_comment": "A minute is 'clear' when tracker DNI is high and stable. Used for the AM/PM (levelling) and soiling checks.",
+    "dni_min_wm2": 350,
+    "window_min": 5,
+    "max_rel_variability": 0.08
+  },
+  "output": {
+    "raw_dir": "data/raw",
+    "site_data_dir": "site/data",
+    "timeseries_step_min": 5,
+    "publish_timeseries": true,
+    "_comment": "publish_timeseries=false removes the 5-min irradiance curves from the public site (only QC results remain). Raw files are never published."
+  },
+  "cross_checks": {
+    "_comment": "Independent partner sensors used to find WHICH reference instrument is wrong when the GHI/DNI/DHI closure fails. 'strong' partners (spectroradiometers) can confirm or clear; 'weak' partners (sunshine sensor, shadow ring) can only confirm large faults. Irrad_Direct is NOT used: it is calculated from GHI and the stand DHI, so it is not independent.",
+    "GHI": [
+      {
+        "id": "EKO_GLOBAL",
+        "quality": "strong"
+      }
+    ],
+    "DNI_MS57": [
+      {
+        "id": "EKO_DNI",
+        "quality": "strong"
+      }
+    ],
+    "DHI_MS80": [
+      {
+        "id": "DHI_RING",
+        "quality": "weak"
+      }
+    ]
+  },
+  "spectral_model": {
+    "_comment": "SPECTRL2 (Bird & Riordan 1984, pvlib) is the ONLY clear-sky model (Ineichen removed 10 Dec 2026). One run per minute gives (1) clear-sky GHI/DNI/DHI = spectra integrated over the full model range 300-4000 nm, and (2) the fraction inside the spectroradiometer band (band_nm) and the UV/VIS/NIR shares for the MS-711 checks. Atmosphere inputs are climatological constants for now (to be replaced by daily AOD / water vapour).",
+    "band_nm": [
+      300,
+      1100
+    ],
+    "precipitable_water_cm": 1.4,
+    "ozone_atm_cm": 0.31,
+    "aod_500nm": 0.1,
+    "angstrom_alpha": 1.14,
+    "albedo": 0.2
+  },
+  "_reference_rule": "Every comparison is shown as  X ÷ measured instrument  (the measured broadband instrument is always the reference/denominator).",
+  "logbook": {
+    "_comment": "Roof maintenance logbook (LapUP_Roof_LogBook.xlsx). READ-ONLY: downloaded from the share link in the LOGBOOK_URL secret, never written back. Events are drawn as dashed lines in the figures.",
+    "url_env": "LOGBOOK_URL",
+    "local_path": null,
+    "location": "LapUP roof",
+    "show_names": true,
+    "name_format": "initials"
+  }
+}

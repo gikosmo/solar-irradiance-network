@@ -1,0 +1,42 @@
+name: Test NAS connection + logbook link (read-only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install paramiko openpyxl
+      - name: Log in and list folders (downloads nothing)
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASS: ${{ secrets.FTP_PASS }}
+          FTP_PROTOCOL: ${{ secrets.FTP_PROTOCOL }}
+          FTP_PORT: ${{ secrets.FTP_PORT }}
+          FTP_BASE_DIR: ${{ secrets.FTP_BASE_DIR }}
+        run: cd scripts && python test_connection.py
+      - name: Test the roof logbook link (downloads a copy, prints only counts)
+        if: always()
+        env:
+          LOGBOOK_URL: ${{ secrets.LOGBOOK_URL }}
+        run: |
+          cd scripts
+          python - <<'PY'
+          import os, json
+          from common import load_config
+          import logbook
+          url = os.environ.get("LOGBOOK_URL")
+          if not url:
+              raise SystemExit("LOGBOOK_URL secret is not set")
+          ev = logbook.parse(logbook.fetch_bytes(url), load_config())
+          print(f"Logbook OK: {len(ev)} events, last on {ev[-1]['t'] if ev else '-'}")
+          PY

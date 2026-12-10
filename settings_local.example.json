@@ -1,0 +1,14 @@
+{
+  "_comment": "Copy to settings_local.json (same folder, NOT committed to git) and fill in. Better: put FTP_PASS as a Windows environment variable instead of here.",
+  "FTP_HOST": "NAS address",
+  "FTP_PORT": "21",
+  "FTP_USER": "read-only user",
+  "FTP_PASS": "",
+  "FTP_PROTOCOL": "ftp",
+  "FTP_PASSIVE": "0",
+  "FTP_BASE_DIR": "/path/on/NAS/that/contains/solar, suntracker, eko-ms711, eko-ms711-dni",
+  "ARCHIVE_DIR": "D:\\Solar_radiation_monitoring",
+  "LOGBOOK_URL": "",
+  "GIT_PUSH": "1",
+  "LOG_DIR": "D:\\Solar_radiation_monitoring\\_qc_logs"
+}

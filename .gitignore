@@ -1,0 +1,14 @@
+# raw instrument files are NEVER committed or published
+data/raw/
+*.part
+__pycache__/
+*.pyc
+.env
+logs/
+.venv/
+
+# local settings with the NAS details - never committed
+settings_local.json
+
+# CAMS McClear downloads - only needed on the PC (re-downloadable from SoDa)
+data/mcclear/

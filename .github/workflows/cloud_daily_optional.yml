@@ -1,0 +1,82 @@
+name: OPTIONAL cloud QC run (only if the NAS is reachable from the internet)
+
+# Not scheduled: the lab PC runs scripts/solar_daily.py every day and pushes the results.
+# Kept as a manual fallback if the NAS is ever opened to the internet (needs the FTP secrets).
+on:
+  workflow_dispatch:
+    inputs:
+      end_date:
+        description: "Last day to include (YYYY-MM-DD). Blank = yesterday (UTC). The 6 days before it are filled in if missing."
+        required: false
+        default: ""
+      refresh:
+        description: "Re-download and re-analyse all 7 days (true/false)"
+        required: false
+        default: "false"
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: daily-qc
+  cancel-in-progress: false
+
+jobs:
+  fetch-and-analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Read the roof logbook (read-only download; never edits the shared file)
+        continue-on-error: true
+        env:
+          LOGBOOK_URL: ${{ secrets.LOGBOOK_URL }}
+        run: python scripts/logbook.py
+
+      - name: Fetch (read-only) + analyse last 7 days + rollup
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASS: ${{ secrets.FTP_PASS }}
+          FTP_PROTOCOL: ${{ secrets.FTP_PROTOCOL }}
+          FTP_PORT: ${{ secrets.FTP_PORT }}
+          FTP_BASE_DIR: ${{ secrets.FTP_BASE_DIR }}
+        run: |
+          cd scripts
+          EXTRA=""
+          if [ "${{ github.event.inputs.refresh }}" = "true" ]; then EXTRA="--refresh"; fi
+          python backfill.py --days 7 --end "${{ github.event.inputs.end_date }}" $EXTRA
+
+      - name: Commit QC results (raw data is never committed)
+        run: |
+          git config user.name "irradiance-qc-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add site/data
+          git diff --staged --quiet || git commit -m "Daily QC run: $(date -u +%Y-%m-%d)"
+          git push
+
+      - name: Upload site artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: fetch-and-analyze
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Patras Radiometric Station — Instrument QC</title>
+<style>
+  :root{
+    --ink:#1b2420; --ink-soft:#4b564f; --ink-faint:#8b958e;
+    --paper:#f4f1e9; --panel:#ffffff; --line:#d9d4c4; --panel-alt:#faf8f2;
+    --ok:#2f6d4f; --ok-bg:#e3ede2;
+    --warn:#8a5a12; --warn-bg:#f4e6c9;
+    --fault:#8a2f24; --fault-bg:#f3ddd6;
+    --off:#5b5f66; --off-bg:#e5e4df;
+    --info:#3b5b7a; --info-bg:#e2e9f0;
+    --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100; --s5:#e87ba4; --s6:#008300; --s7:#6250d6; --s8:#e34948;
+    --mono:"IBM Plex Mono","SF Mono",Menlo,Consolas,monospace;
+    --sans:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);line-height:1.5;}
+  header{padding:2.2rem 2rem 1.4rem;border-bottom:1px solid var(--line);}
+  header .eyebrow{font-family:var(--mono);font-size:12px;color:var(--ink-faint);letter-spacing:.02em;}
+  header h1{margin:.3rem 0 .2rem;font-size:1.9rem;font-weight:600;letter-spacing:-.01em;}
+  header p{margin:0;color:var(--ink-soft);font-size:.95rem;max-width:75ch;}
+  .meta-row{display:flex;gap:1.2rem;align-items:center;margin-top:1rem;font-family:var(--mono);font-size:12.5px;color:var(--ink-soft);flex-wrap:wrap;}
+  select{font-family:var(--mono);font-size:12.5px;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:4px 8px;color:var(--ink);}
+  .view-toggle{display:flex;gap:6px;}
+  .view-toggle button{font-family:var(--mono);font-size:12.5px;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:5px 12px;color:var(--ink-soft);cursor:pointer;}
+  .view-toggle button.active{background:var(--ink);color:var(--paper);border-color:var(--ink);}
+  main{max-width:1240px;margin:0 auto;padding:1.6rem 2rem 4rem;}
+  h2.section{font-size:1.05rem;margin:2rem 0 .6rem;font-weight:600;}
+  h2.section small{font-weight:400;color:var(--ink-faint);font-family:var(--mono);font-size:11.5px;margin-left:.5rem;}
+  .counts{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:1rem;}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:.9rem 1rem;}
+  .count-card .n{font-family:var(--mono);font-size:1.7rem;font-weight:600;}
+  .count-card .label{font-size:12px;color:var(--ink-soft);margin-top:2px;}
+  .count-card.OK{border-left:4px solid var(--ok);} .count-card.WARNING{border-left:4px solid var(--warn);}
+  .count-card.FAULTY{border-left:4px solid var(--fault);} .count-card.OFFLINE{border-left:4px solid var(--off);}
+  .tiles{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;}
+  .tile .v{font-family:var(--mono);font-size:1.25rem;font-weight:600;}
+  .tile .l{font-size:11.5px;color:var(--ink-soft);}
+  .diag{margin-top:10px;font-size:13.5px;color:var(--ink-soft);}
+  table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden;}
+  thead th{text-align:left;font-family:var(--mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-faint);font-weight:500;padding:9px 10px;border-bottom:1px solid var(--line);background:var(--panel-alt);white-space:nowrap;}
+  tbody td{padding:9px 10px;border-bottom:1px solid var(--line);font-size:13px;vertical-align:middle;}
+  tbody tr:last-child td{border-bottom:none;}
+  tbody tr.click{cursor:pointer;} tbody tr.click:hover{background:var(--panel-alt);} tbody tr.sel{background:#f1eee4;}
+  .pill{display:inline-block;font-family:var(--mono);font-size:10.5px;font-weight:600;padding:3px 8px;border-radius:3px;letter-spacing:.02em;white-space:nowrap;}
+  .pill.OK{color:var(--ok);background:var(--ok-bg);} .pill.WARNING{color:var(--warn);background:var(--warn-bg);}
+  .pill.FAULTY{color:var(--fault);background:var(--fault-bg);} .pill.OFFLINE{color:var(--off);background:var(--off-bg);}
+  .pill.INFO{color:var(--info);background:var(--info-bg);}
+  .pill::before{margin-right:4px;}
+  .pill.OK::before{content:"✓";} .pill.WARNING::before{content:"!";} .pill.FAULTY::before{content:"✕";} .pill.OFFLINE::before{content:"○";} .pill.INFO::before{content:"i";}
+  .num{font-family:var(--mono);font-size:12px;color:var(--ink-soft);white-space:nowrap;}
+  .num.bad{color:var(--fault);font-weight:600;} .num.warn{color:var(--warn);font-weight:600;}
+  .sub{color:var(--ink-faint);font-size:11.5px;}
+  .swatch{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px;}
+  .chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.4rem;}
+  .chart-box{position:relative;height:280px;}
+  .chart-box.tall{height:340px;}
+  .chart-title{font-family:var(--mono);font-size:11px;color:var(--ink-faint);text-transform:uppercase;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;}
+  .picker{display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap;}
+  .picker label{display:inline-flex;gap:4px;align-items:center;}
+  .picker select{font:inherit;padding:3px 6px;border:1px solid #d9d3c3;border-radius:6px;background:#fff;}
+  .picker button{font:inherit;padding:2px 9px;border:1px solid #d9d3c3;border-radius:6px;background:#fff;cursor:pointer;}
+  .picker button:disabled{opacity:.35;cursor:default;}
+  .chart-note{font-size:12px;color:var(--ink-faint);margin-top:4px;}
+  .logbook{margin-top:10px;font-size:12.5px;}
+  .logbook .ev{display:flex;gap:10px;padding:4px 0;border-top:1px solid #ece8dc;}
+  .logbook .ev:first-child{border-top:none;}
+  .logbook .tm{font-family:'IBM Plex Mono',monospace;color:var(--ink-soft);min-width:84px;}
+  .logbook table{width:100%;border-collapse:collapse;margin-top:4px;}
+  .logbook table{table-layout:fixed;}
+  .logbook td:nth-child(1){width:24%;} .logbook td:nth-child(2){width:19%;} .logbook td:nth-child(3){width:13%;}
+  .logbook td[colspan]{width:auto;}
+  .logbook td{padding:4px 8px 4px 0;border-top:1px solid #ece8dc;vertical-align:top;}
+  .logbook .big{font-size:14px;margin:2px 0 8px;}
+  .logbook .age{font-family:'IBM Plex Mono',monospace;}
+  .logbook .sw{display:inline-block;width:14px;border-top:2px dashed;vertical-align:middle;margin-right:6px;}
+  .detail{margin-top:1.4rem;padding:1.3rem 1.5rem;display:none;}
+  .detail.open{display:block;}
+  .detail h3{margin:0 0 .2rem;font-size:1.15rem;}
+  .reasons{list-style:none;padding:0;margin:.8rem 0 1.2rem;}
+  .reasons li{margin-bottom:8px;font-size:13.5px;display:flex;gap:10px;align-items:flex-start;}
+  .reasons .act{color:var(--ink-soft);font-size:12.5px;margin-top:2px;}
+  .dots{display:flex;gap:3px;}
+  .dot{width:14px;height:14px;border-radius:3px;}
+  .dot.OK{background:var(--ok);} .dot.WARNING{background:var(--warn);} .dot.FAULTY{background:var(--fault);} .dot.OFFLINE{background:var(--off-bg);border:1px solid var(--off);}
+  .heat{display:grid;gap:2px;font-family:var(--mono);font-size:10.5px;}
+  .heat .cell{height:22px;border-radius:2px;display:flex;align-items:center;justify-content:center;color:var(--ink);}
+  .heat .lab{color:var(--ink-faint);display:flex;align-items:center;}
+  .tabbtn{font-family:var(--mono);font-size:11px;background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:2px 8px;color:var(--ink-soft);cursor:pointer;}
+  .tabbtn.active{background:var(--ink);color:var(--paper);}
+  .hidden{display:none !important;}
+  .ticks{display:flex;flex-wrap:wrap;gap:4px 12px;margin:2px 0 8px;font-size:12px;color:var(--ink-soft);}
+  .ticks label{display:flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap;}
+  .ticks input{accent-color:var(--ink);margin:0;}
+  .ticks .ln{display:inline-block;width:18px;height:0;border-top-width:2px;border-top-style:solid;}
+  .spec-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:.4rem 0 1rem;}
+  .explain{font-size:12.5px;color:var(--ink-soft);max-width:95ch;margin:.2rem 0 .8rem;}
+  footer{max-width:1240px;margin:0 auto;padding:0 2rem 3rem;font-size:12px;color:var(--ink-faint);font-family:var(--mono);}
+  footer a{color:var(--ink-soft);}
+  @media (max-width:900px){.counts{grid-template-columns:repeat(2,1fr);} .tiles{grid-template-columns:repeat(3,1fr);} .chart-grid{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">PATRAS RADIOMETRIC STATION · UNIVERSITY OF PATRAS</div>
+  <h1>Solar irradiance instrument QC</h1>
+  <p>Daily health check of every radiometer: BSRN limit &amp; closure tests, each instrument against an independent reference built from the tracker station (DNI·cosZ + DHI), clear-sky morning/afternoon symmetry for levelling, night offsets, and 7-day trends for soiling. Times are UTC.</p>
+  <div class="meta-row">
+    <span class="view-toggle">
+      <button id="btn-day" class="active">Day</button>
+      <button id="btn-week">7 days</button>
+      <button id="btn-long">Long term</button>
+    </span>
+    <span id="date-wrap" class="picker">
+      <label>Year <select id="sel-year"></select></label>
+      <label>Month <select id="sel-month"></select></label>
+      <label id="day-wrap">Day <select id="sel-day"></select></label>
+      <button id="btn-prev" title="previous day with data">◀</button><button id="btn-next" title="next day with data">▶</button>
+    </span>
+    <span id="window-label"></span>
+    <span id="generated-at"></span>
+  </div>
+</header>
+
+<main>
+  <div class="counts" id="counts"></div>
+
+  <!-- ================= DAY VIEW ================= -->
+  <section id="day-view">
+    <div class="card">
+      <div class="tiles" id="sky-tiles"></div>
+      <div class="diag" id="closure-diag"></div>
+    </div>
+
+    <h2 class="section">Maintenance status <small>from the roof logbook (read-only)</small></h2>
+    <div class="card logbook" id="maint-status"></div>
+
+    <h2 class="section">Irradiance by component <small id="ts-sub"></small> · tick / untick series</h2>
+    <div class="chart-grid">
+      <div class="card"><div class="chart-title"><span>Global horizontal (GHI)</span></div><div class="ticks" id="tk-global"></div><div class="chart-box"><canvas id="fig-global"></canvas></div></div>
+      <div class="card"><div class="chart-title"><span>Diffuse horizontal (DHI)</span></div><div class="ticks" id="tk-diffuse"></div><div class="chart-box"><canvas id="fig-diffuse"></canvas></div></div>
+      <div class="card"><div class="chart-title"><span>Direct normal (DNI)</span></div><div class="ticks" id="tk-direct"></div><div class="chart-box"><canvas id="fig-direct"></canvas></div></div>
+    </div>
+    <div class="chart-note">MEASURED = solid line (one instrument, direct reading) · CALCULATED = dashed (combined from other measurements, no model) · MS-711 = dotted: the instrument measures irradiance per wavelength; the 300–1100 nm value is CALCULATED by integrating that spectrum, the broadband value is ESTIMATED by adding a SPECTRL2 model share for &gt;1100 nm · MODEL = grey dashed. <b>Vertical lines = roof logbook: dashed = Cleaning tab, dotted (T:) = Suntracker-EKO tab</b> (hover the label for details).</div>
+    <div class="card logbook" id="day-logbook"></div>
+
+    <h2 class="section">Spectral irradiance <small>MS-711N spectroradiometers · irradiance per wavelength (W/m²/µm), MEASURED every minute 300–1100 nm</small></h2>
+    <div class="card">
+      <div class="chart-title"><span>Instrument</span>
+        <span><button class="tabbtn active" data-sp="EKO_GLOBAL">Global (MEASURED) [MS-711 global]</button>
+        <button class="tabbtn" data-sp="EKO_DNI">Direct (MEASURED) [MS-711 DNI]</button>
+        <button class="tabbtn" data-sp="DIFFUSE_SPECTRAL">Diffuse (CALCULATED) [MS-711 global − MS-711 DNI × cos zenith]</button></span></div>
+      <div class="chart-grid" style="margin-top:.6rem;">
+        <div><div class="chart-title"><span>Spectra through the day (minute nearest hh:30)</span></div>
+          <div class="ticks" id="tk-spec"></div><div class="chart-box tall"><canvas id="sp-hourly"></canvas></div>
+          <div class="chart-note">Solid = measured spectrum; dashed = SPECTRL2 clear-sky model (MODEL) for the same minute. Dips: O₂ at 687 &amp; 762 nm, H₂O at 720, 820, 940 nm.</div></div>
+        <div><div class="chart-title"><span>Measured / model per wavelength, clear-sky minutes</span></div>
+          <div class="chart-box tall"><canvas id="sp-ratio"></canvas></div>
+          <div class="chart-note" id="sp-ratio-note">A flat line = the instrument and the model agree in shape; only the level differs. A slope or a drop at short wavelengths (UV) points to a dirty/aged diffuser or window; spikes at 720/820/940 nm are water vapour differing from the model's assumption, not an instrument fault.</div></div>
+      </div>
+      <div class="chart-grid" style="margin-top:1.2rem;">
+        <div><div class="chart-title"><span>Heat map: wavelength × time (10-min means)</span></div>
+          <div style="position:relative;height:300px;"><canvas id="sp-heat" style="width:100%;height:100%;"></canvas></div>
+          <div class="chart-note" id="sp-heat-note">Darker = more irradiance. Horizontal light bands are absorption lines; vertical breaks are clouds or gaps.</div></div>
+        <div><div class="chart-title"><span>Irradiance at fixed wavelengths (5-min)</span></div>
+          <div class="ticks" id="tk-fixed"></div><div class="chart-box"><canvas id="sp-fixed"></canvas></div>
+          <div class="chart-note">AERONET-type wavelengths. For the direct instrument these are the channels from which aerosol optical depth can be derived.</div></div>
+      </div>
+    </div>
+
+    <h2 class="section">Instruments <small>click a row for diagnosis and charts</small></h2>
+    <div style="overflow-x:auto;">
+    <table>
+      <thead><tr>
+        <th>Status</th><th>Instrument</th><th>Comparison (÷ measured reference)</th><th>Ratio</th><th>Normal</th><th>Deviation</th><th>AM/PM</th><th>Night</th><th>R²</th><th>RMSE</th><th>Data</th><th>Last record</th>
+      </tr></thead>
+      <tbody id="inst-body"></tbody>
+    </table>
+    </div>
+
+    <div class="card detail" id="detail">
+      <h3 id="d-name"></h3>
+      <div class="sub" id="d-sub"></div>
+      <ul class="reasons" id="d-reasons"></ul>
+      <div id="d-spectral" class="hidden"></div>
+      <div class="chart-grid">
+        <div><div class="chart-title"><span id="d-ts-title">Instrument vs reference</span></div><div class="chart-box"><canvas id="d-ts"></canvas></div></div>
+        <div><div class="chart-title"><span>Ratio ÷ measured reference (5-min)</span></div><div class="chart-box"><canvas id="d-ratio"></canvas></div>
+          <div class="chart-note">Shaded band = normal ratio ± warning threshold. Clear-sky points are filled.</div></div>
+      </div>
+      <div class="chart-grid" style="margin-top:1.2rem;">
+        <div><div class="chart-title"><span>Scatter: x = measured reference</span></div><div class="chart-box"><canvas id="d-scatter"></canvas></div></div>
+        <div id="d-spec-wrap"><div class="chart-title"><span id="d-spec-title">Spectrum at peak irradiance</span></div><div class="chart-box"><canvas id="d-spec"></canvas></div></div>
+      </div>
+    </div>
+
+    <h2 class="section">Station tests <small>BSRN (Long &amp; Dutton 2010) + IEA PVPS Task 16 (Forstinger et al. 2021)</small></h2>
+    <div class="chart-grid">
+      <div style="overflow-x:auto;">
+        <table><thead><tr><th>Result</th><th>Test</th><th>Criterion</th><th>Source</th><th>Points</th><th>% fail</th></tr></thead><tbody id="bsrn-body"></tbody></table>
+      </div>
+      <div class="card">
+        <div class="chart-title"><span>Expert plots</span><span><button class="tabbtn active" data-xp="closure">Closure vs azimuth</button> <button class="tabbtn" data-xp="zenith">Closure vs zenith</button> <button class="tabbtn" data-xp="kkt">K vs Kt</button> <button class="tabbtn" data-xp="ampm">GHI AM vs PM</button></span></div>
+        <div class="chart-box"><canvas id="xp"></canvas></div>
+        <div class="chart-note" id="xp-note"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= WEEK VIEW ================= -->
+  <section id="week-view" class="hidden">
+    <h2 class="section">Instruments over the last 7 days</h2>
+    <div style="overflow-x:auto;">
+    <table>
+      <thead><tr><th>Week status</th><th>Instrument</th><th>Daily status</th><th>Clear-sky trend</th><th>Findings</th></tr></thead>
+      <tbody id="week-body"></tbody>
+    </table>
+    </div>
+
+    <div class="chart-grid" style="margin-top:1.4rem;">
+      <div class="card">
+        <div class="chart-title"><span>Deviation from normal ratio ÷ measured reference (%) — clear-sky days filled</span><select id="wk-select"></select></div>
+        <div class="chart-box"><canvas id="wk-dev"></canvas></div>
+        <div class="chart-note">A steady fall = soiling; a step back up = cleaning. Hollow points are cloudy days (whole-day ratio, less reliable).</div>
+      </div>
+      <div class="card">
+        <div class="chart-title"><span>Daily irradiation &amp; sky</span></div>
+        <div class="chart-box"><canvas id="wk-sky"></canvas></div>
+      </div>
+    </div>
+
+    <h2 class="section">Closure deviation heat map <small>median of (DNI·cosZ+DHI) ÷ GHI measured − 1 (%) by UTC hour</small></h2>
+    <div class="card"><div id="heat"></div>
+      <div class="chart-note">Blue = calculated DNI·cosZ+DHI below the measured GHI, red = above. A pattern that repeats at the same hour every day points to shading or levelling; a pattern that grows day by day points to soiling (IEA PVPS T16 visual inspection).</div></div>
+
+    <h2 class="section">BSRN test failures per day <small>% of tested points</small></h2>
+    <div style="overflow-x:auto;"><table id="wk-tests"></table></div>
+  </section>
+  <!-- ================= LONG-TERM VIEW ================= -->
+  <section id="long-view" class="hidden">
+    <h2 class="section">Long-term view <small id="lt-sub"></small></h2>
+    <p class="explain">Date × time-of-day heat maps, as used in the IEA PVPS Task 16 expert visual inspection (Forstinger et al. 2021) and the assessingsolar.org QC notebook. Dashed lines = sunrise and sunset. <b>A pattern that grows day after day = soiling or drift. A pattern at the same time every day = shading, levelling or an azimuth error.</b> This view becomes powerful after several weeks of data.</p>
+    <div class="card"><div class="chart-title"><span>Closure (DNI·cosZ + DHI) ÷ GHI measured − 1 (%) [MS-57 + MS-80 ÷ GHI pyranometer]</span><span class="sub">blue = calculated below measured · red = above · white ≈ 0</span></div>
+      <div style="position:relative;height:300px;"><canvas id="lt-closure" style="width:100%;height:100%;"></canvas></div></div>
+    <div class="chart-grid" style="margin-top:1.2rem;">
+      <div class="card"><div class="chart-title"><span>GHI (MEASURED) [GHI pyranometer], W/m²</span></div><div style="position:relative;height:260px;"><canvas id="lt-ghi" style="width:100%;height:100%;"></canvas></div></div>
+      <div class="card"><div class="chart-title"><span>DNI (MEASURED) [MS-57 pyrheliometer], W/m²</span></div><div style="position:relative;height:260px;"><canvas id="lt-dni" style="width:100%;height:100%;"></canvas></div></div>
+    </div>
+    <div class="chart-grid" style="margin-top:1.2rem;">
+      <div class="card"><div class="chart-title"><span>Daily deviation from normal ratio (÷ measured reference), %</span><select id="lt-select"></select></div>
+        <div class="chart-box"><canvas id="lt-dev"></canvas></div>
+        <div class="chart-note">Filled = clear-sky day (reliable); hollow = cloudy day (whole-day ratio).</div></div>
+      <div class="card"><div class="chart-title"><span>Usable sun-up data per day (IEA PVPS T16 rules)</span></div>
+        <div class="chart-box"><canvas id="lt-usable"></canvas></div>
+        <div class="chart-note">A minute is usable when it passes all BSRN/IEA tests with all three components available; stretches &lt; 60 min between flags are excluded; days with ≥ 30 % flagged are excluded completely.</div></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  Methods: BSRN QC tests V2.0 (Long &amp; Dutton) · QCRad (Long &amp; Shi 2008) · IEA PVPS T16 expert QC (Forstinger et al. 2021) · K-tests after Geuder et al. (2015, Energy Procedia 69) · SPECTRL2 (Bird &amp; Riordan 1984) via pvlib · thresholds &amp; baselines in config.json · generated by a daily GitHub Action
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+const COLORS = ['#2a78d6','#eb6834','#1baf7a','#eda100','#e87ba4','#008300','#6250d6','#e34948','#52514e'];
+const STATUS_ORDER = {FAULTY:0, OFFLINE:1, WARNING:2, OK:3};
+const GROUPS = {
+  horizontal: q => ['ghi','dhi','spectral_ghi'].includes(q),
+  direct: q => ['dni','spectral_dni'].includes(q),
+  all: q => true
+};
+const REF_LABEL = {
+  ghi_composite:'DNI·cosZ + DHI [MS-57 + MS-80]', dni_from_ghi_dhi:'(GHI − DHI)/cosZ [GHI pyranometer − MS-80]',
+  dhi_from_ghi_dni:'GHI − DNI·cosZ [GHI pyranometer − MS-57]', dhi_ref:'DHI [MS-80]', dni_ref:'DNI [MS-57]',
+  spectral_ghi:'SPECTRL2 300–1100 nm share × DNI·cosZ + DHI [MS-57 + MS-80]', spectral_dni:'SPECTRL2 300–1100 nm share × DNI [MS-57]'
+};
+const refLabel = r => REF_LABEL[r] || (r.startsWith('poa_') ? 'Perez model [MS-57 + MS-80 + GHI pyranometer]' : r);
+Chart.defaults.font.family = '"IBM Plex Sans","Segoe UI",system-ui,sans-serif';
+Chart.defaults.font.size = 11;
+Chart.defaults.color = '#4b564f';
+Chart.defaults.borderColor = '#ece8dc';
+
+const FIGS = {
+  global: [
+    {k:'GHI', label:'GHI (MEASURED) [GHI pyranometer]', style:'m', on:true},
+    {k:'ref:ghi_composite', label:'DNI·cosZ + DHI (CALCULATED) [MS-57 pyrheliometer + MS-80 shaded pyranometer + solar zenith]', style:'c', on:true},
+    {k:'EKO_GLOBAL__bb', label:'Full broadband (ESTIMATED) [MS-711 global spectrum integral ÷ SPECTRL2 model share]', style:'s', on:true},
+    {k:'EKO_GLOBAL', label:'300–1100 nm (CALCULATED) [MS-711 global spectrum, integrated]', style:'s', on:false},
+    {k:'ghi_cs', label:'Clear-sky GHI (MODEL) [SPECTRL2 300–4000 nm; climatological atmosphere]', style:'cs', on:true},
+    {k:'ghi_mc', label:'Clear-sky GHI (MODEL) [CAMS McClear v3; daily CAMS atmosphere]', style:'mc', on:false}],
+  diffuse: [
+    {k:'DHI_MS80', label:'DHI (MEASURED) [MS-80 shaded by ball, tracker]', style:'m', on:true},
+    {k:'DHI_RING', label:'DHI (MEASURED) [shaded pyranometer, stand]', style:'m', on:true},
+    {k:'ref:dhi_from_ghi_dni', label:'GHI − DNI·cosZ (CALCULATED) [GHI pyranometer − MS-57 pyrheliometer × cos zenith]', style:'c', on:true},
+    {k:'dhi_cs', label:'Clear-sky DHI (MODEL) [SPECTRL2 300–4000 nm; climatological atmosphere]', style:'cs', on:false},
+    {k:'dhi_mc', label:'Clear-sky DHI (MODEL) [CAMS McClear v3; daily CAMS atmosphere]', style:'mc', on:false}],
+  direct: [
+    {k:'DNI_MS57', label:'DNI (MEASURED) [MS-57 pyrheliometer, tracker]', style:'m', on:true},
+    {k:'ref:dni_from_ghi_dhi', label:'(GHI − DHI)/cosZ (CALCULATED) [GHI pyranometer − MS-80 shaded pyranometer, ÷ cos zenith]', style:'c', on:true},
+    {k:'DIRECT_SS', label:'Irrad_Direct (CALCULATED by logger) [GHI pyranometer − stand shaded pyranometer, ÷ cos zenith]', style:'c', on:true},
+    {k:'EKO_DNI__bb', label:'Full broadband (ESTIMATED) [MS-711 DNI spectrum integral ÷ SPECTRL2 model share]', style:'s', on:true},
+    {k:'EKO_DNI', label:'300–1100 nm (CALCULATED) [MS-711 DNI spectrum, integrated]', style:'s', on:false},
+    {k:'dni_cs', label:'Clear-sky DNI (MODEL) [SPECTRL2 300–4000 nm; climatological atmosphere]', style:'cs', on:false},
+    {k:'dni_mc', label:'Clear-sky DNI (MODEL) [CAMS McClear v3; daily CAMS atmosphere]', style:'mc', on:false}]
+};
+const FIG_COLORS = ['#2a78d6','#eb6834','#1baf7a','#6250d6','#e87ba4','#eda100'];
+const figState = {};
+let spInst = 'EKO_GLOBAL', spHours = {}, spModel = true, spFixed = {'340':true,'500':true,'870':true};
+let DAY = null, WEEK = null, INDEX = null, charts = {}, colorOf = {}, selected = null, grp = 'all', xpMode = 'closure';
+
+const fmt = (v, d=1) => (typeof v === 'number' && isFinite(v)) ? v.toFixed(d) : '—';
+const sgn = (v, d=1) => (typeof v === 'number' && isFinite(v)) ? (v > 0 ? '+' : '') + v.toFixed(d) : '—';
+const hhmm = t => new Date(t*1000).toISOString().slice(11,16);
+function mk(id, cfg){ if(charts[id]) charts[id].destroy(); charts[id] = new Chart(document.getElementById(id), cfg); return charts[id]; }
+const baseOpts = (ytitle, xtime=true) => ({
+  responsive:true, maintainAspectRatio:false, animation:false, interaction:{mode: xtime ? 'index':'nearest', intersect:false},
+  plugins:{legend:{display:true, position:'bottom', labels:{boxWidth:10, boxHeight:10, font:{size:11}}},
+    tooltip:{callbacks: xtime ? {title: it => hhmm(it[0].parsed.x) + ' UTC'} : {}}},
+  scales:{
+    x: xtime ? {type:'linear', afterBuildTicks: ax => { const s=Math.ceil(ax.min/3600)*3600, out=[]; for(let v=s; v<=ax.max; v+=7200) out.push({value:v}); ax.ticks=out; }, ticks:{callback:v => hhmm(v)}, grid:{display:false}} : {type:'linear', grid:{color:'#f0ece2'}},
+    y: {title:{display:!!ytitle, text:ytitle}, grid:{color:'#f0ece2'}}
+  }
+});
+
+async function getJSON(p){ const r = await fetch(p, {cache:'no-store'}); if(!r.ok) throw new Error(p); return r.json(); }
+
+const EV_COLOR = {cleaning:'#2a78d6', ring:'#6250d6', 'cleaning+ring':'#2a78d6', fix:'#1baf7a', issue:'#e34948', start:'#52514e', stop:'#52514e', relocation:'#52514e', note:'#52514e'};
+const EV_SHORT = {cleaning:'C', ring:'R', 'cleaning+ring':'B', fix:'F', issue:'!', start:'S', stop:'X', relocation:'M', note:'N'};
+let LOG = null;
+const evSec = e => Date.parse(e.t) / 1000;
+// draws vertical dashed lines for logbook events: options.plugins.eventLines = {items:[{x, color, label, tip}]}
+Chart.register({id:'eventLines',
+  afterDatasetsDraw(chart, args, opts){
+    const items = ((opts && opts.items) || []).slice().sort((p, q) => p.x - q.x); if (!items.length) return;
+    const {ctx, chartArea:a, scales:{x}} = chart; chart.$evHits = [];
+    ctx.save(); ctx.textBaseline = 'alphabetic';
+    const rows = [];  // right edge of the last label in each row
+    items.forEach(it => {
+      const px = x.getPixelForValue(it.x); if (px < a.left - 1 || px > a.right + 1) return;
+      ctx.strokeStyle = it.color; ctx.lineWidth = it.dash ? 1.8 : 1.4; ctx.setLineDash(it.dash || [5,4]);
+      ctx.beginPath(); ctx.moveTo(px, a.top); ctx.lineTo(px, a.bottom); ctx.stroke(); ctx.setLineDash([]);
+      const text = it.long ? `${it.label}  ${it.long}` : it.label;
+      ctx.font = it.long ? '500 10.5px "IBM Plex Sans", sans-serif' : '600 10px "IBM Plex Mono", monospace';
+      const w = ctx.measureText(text).width;
+      let x0 = Math.min(Math.max(px - w / 2, a.left), a.right - w);   // centred on the line, kept inside the plot
+      let r = rows.findIndex(end => end + 8 < x0); if (r < 0) { r = rows.length; } if (r > 3) r = 3;
+      rows[r] = x0 + w;
+      const y = a.top - 5 - 14 * r;
+      ctx.strokeStyle = it.color; ctx.lineWidth = 1; ctx.setLineDash([1,2]);
+      if (r > 0) { ctx.beginPath(); ctx.moveTo(px, y + 2); ctx.lineTo(px, a.top); ctx.stroke(); }
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.fillRect(x0 - 2, y - 10, w + 4, 13);
+      ctx.fillStyle = it.color; ctx.textAlign = 'left'; ctx.fillText(text, x0, y);
+      chart.$evHits.push({px, x0, x1: x0 + w, y, tip: it.tip});
+    });
+    ctx.restore();
+  },
+  afterEvent(chart, args){
+    const e = args.event, hits = chart.$evHits || [], cv = chart.canvas;
+    if (e.type !== 'mousemove') return;
+    const h = hits.find(h => (e.x >= h.x0 && e.x <= h.x1 && Math.abs(e.y - h.y + 4) < 8) || (Math.abs(h.px - e.x) < 5 && e.y >= chart.chartArea.top));
+    cv.title = h ? h.tip : '';
+  }
+});
+const evDash = e => e.sheet === 'Suntracker-EKO' ? [2,3] : null;
+const evItem = e => ({x: evSec(e), color: EV_COLOR[e.kind], label: (e.sheet === 'Suntracker-EKO' ? 'T:' : '') + EV_SHORT[e.kind], dash: evDash(e), long: evLong(e), tip: evTip(e)});
+const evLong = e => `${e.t.slice(11,16)} ${e.title}${e.sheet === 'Cleaning' ? ' (stand DHI)' : ''}${e.text ? ' · ' + e.text : ''}${e.by ? ' · ' + e.by : ''}`;
+// attach logbook lines to chart options and reserve room above the plot for the horizontal labels
+function withEvents(o, items){
+  o.plugins.eventLines = {items};
+  const n = items.filter(i => i.long).length;
+  o.layout = {padding: {top: n ? 6 + 14 * Math.min(n, 4) : (items.length ? 16 : 0)}};
+  return o;
+}
+const evTip = e => `${e.t.slice(0,16).replace('T',' ')} UTC — ${e.title}${e.text ? ' (' + e.text + ')' : ''}${e.by ? ' · ' + e.by : ''}`;
+function dayEvents(date, pred){ return ((LOG && LOG.events) || []).filter(e => e.date === date && (!pred || pred(e))); }
+// events within a list of dates, mapped to x = day index − 0.5 + fraction of the day
+function windowEventItems(dates, pred){
+  const idx = Object.fromEntries(dates.map((d,i) => [d,i]));
+  return ((LOG && LOG.events) || []).filter(e => e.date in idx && (!pred || pred(e))).map(e => {
+    const h = (Date.parse(e.t) - Date.parse(e.date + 'T00:00:00Z')) / 864e5;
+    return {x: idx[e.date] - .5 + h, color: EV_COLOR[e.kind] || '#52514e', label: (e.sheet === 'Suntracker-EKO' ? 'T:' : '') + (EV_SHORT[e.kind] || 'N'), dash: evDash(e), tip: evTip(e)};
+  });
+}
+function lastUpTo(date, pred){
+  const ev = ((LOG && LOG.events) || []).filter(e => e.date <= date && pred(e));
+  return ev.length ? ev[ev.length - 1] : null;
+}
+function daysBefore(date, e){ return Math.round((Date.parse(date + 'T00:00:00Z') - Date.parse(e.date + 'T00:00:00Z')) / 864e5); }
+function ageTxt(date, e){ const d = daysBefore(date, e); return d === 0 ? 'same day' : d === 1 ? '1 day before' : d + ' days before'; }
+function ageClass(date, e, warnDays){ const d = daysBefore(date, e); return d > warnDays ? 'color:#b25d00;font-weight:600' : ''; }
+function renderMaintStatus(){
+  const el = document.getElementById('maint-status'); if (!el) return;
+  if (!LOG || !DAY) { el.innerHTML = '<div class="sub">Logbook not available.</div>'; return; }
+  const D = DAY.date, today = dayEvents(D);
+  const row = (label, e, warn, extra) => e
+    ? `<tr><td><b>${label}</b></td><td class="age">${e.date} ${e.t.slice(11,16)} UTC</td><td class="age" style="${ageClass(D, e, warn)}">${ageTxt(D, e)}</td><td>${extra ? extra(e) : ''}${e.by ? (extra && extra(e) ? ' · ' : '') + e.by : ''}</td></tr>`
+    : `<tr><td><b>${label}</b></td><td colspan="3" class="sub">not in the logbook</td></tr>`;
+  const cl = lastUpTo(D, e => e.sheet === 'Cleaning' && e.kind === 'cleaning');
+  const rg = lastUpTo(D, e => e.sheet === 'Cleaning' && e.kind === 'ring');
+  const bo = lastUpTo(D, e => e.sheet === 'Cleaning' && e.kind === 'cleaning+ring');
+  const anyClean = lastUpTo(D, e => e.sheet === 'Cleaning' && (e.kind === 'cleaning' || e.kind === 'cleaning+ring'));
+  const anyRing = lastUpTo(D, e => e.sheet === 'Cleaning' && (e.kind === 'ring' || e.kind === 'cleaning+ring'));
+  const ring = e => e.ring_cm ? 'ring ' + e.ring_cm + ' cm' : '';
+  let head;
+  if (today.length) head = `<div class="big">Maintenance on <b>${D}</b>: ` + today.map(e => `<b>${e.t.slice(11,16)}</b> ${e.title}${e.text ? ' (' + e.text + ')' : ''}${e.by ? ' · ' + e.by : ''}`).join('; ') + '</div>';
+  else head = `<div class="big">No maintenance logged on <b>${D}</b>.` + (anyClean ? ` Stand DHI pyranometer last cleaned <b>${anyClean.date}</b> ${anyClean.t.slice(11,16)} UTC (<span style="${ageClass(D, anyClean, 3)}">${ageTxt(D, anyClean)}</span>, ${anyClean.title}${anyClean.by ? ' · ' + anyClean.by : ''}).` : '') + '</div>';
+  // Suntracker-EKO tab: last entry per instrument, activity from the comment
+  const insts = [...new Set(((LOG.events) || []).filter(e => e.sheet === 'Suntracker-EKO').map(e => e.instrument_name))];
+  const eko = insts.map(n => lastUpTo(D, e => e.sheet === 'Suntracker-EKO' && e.instrument_name === n)).filter(Boolean).sort((a, b) => b.t.localeCompare(a.t));
+  el.innerHTML = head +
+    `<div class="chart-title" style="margin-top:6px"><span>Cleaning tab (stand DHI pyranometer with shadow ring) — last time of each activity (up to ${D})</span></div><table>` +
+    row('Cleaning (only)', cl, 9999) + row('Shadow ring alignment (only)', rg, 9999, ring) + row('Both (cleaning + ring)', bo, 9999, ring) +
+    `<tr><td colspan="4">→ stand DHI pyranometer last cleaned: <b>${anyClean ? anyClean.date + '</b> (' + anyClean.title + ', <span style="' + ageClass(D, anyClean, 3) + '">' + ageTxt(D, anyClean) + '</span>)' : '—</b>'} · shadow ring last aligned: <b>${anyRing ? anyRing.date + '</b> (' + anyRing.title + ', ' + ring(anyRing) + ', <span style="' + ageClass(D, anyRing, 7) + '">' + ageTxt(D, anyRing) + '</span>)' : '—</b>'}<div class="sub">orange = more than 3 days since cleaning / 7 days since ring alignment</div></td></tr></table>` +
+    `<div class="chart-title" style="margin-top:12px"><span>Suntracker-EKO tab — last entry per instrument (activity from the comments)</span></div><table>` +
+    (eko.length ? eko.map(e => row(e.instrument_name, e, 9999, x => `<b>${x.activity}</b> (${x.action.toLowerCase()})`)).join('') : '<tr><td class="sub">no entries</td></tr>') + '</table>';
+}
+
+function renderDayLogbook(){
+  const el = document.getElementById('day-logbook'); if (!el) return;
+  const ev = DAY ? dayEvents(DAY.date) : [];
+  const head = `<div class="chart-title"><span>Roof logbook — ${DAY ? DAY.date : ''}</span><span class="sub">${LOG ? 'read-only copy, updated ' + LOG.generated_at.slice(0,16).replace('T',' ') + ' UTC' : 'logbook not available'}</span></div>`;
+  el.innerHTML = head + (ev.length ? ev.map(e => `<div class="ev"><span class="tm">${e.t.slice(11,16)} UTC</span><span><span class="sw" style="border-top-color:${EV_COLOR[e.kind]};border-top-style:${e.sheet === 'Suntracker-EKO' ? 'dotted' : 'dashed'}"></span><b>${e.sheet === 'Suntracker-EKO' ? 'T:' : ''}${EV_SHORT[e.kind]}</b> ${e.title}${e.text ? ' — ' + e.text : ''}${e.by ? ' · <b>' + e.by + '</b>' : ''}<div class="sub">affects: ${e.instruments.join(', ')}</div></span></div>`).join('')
+    : '<div class="sub">No maintenance logged on this day.</div>') +
+    '<div class="sub" style="margin-top:6px"><span class="sw" style="border-top-color:#2a78d6"></span><b>Dashed</b> = Cleaning tab (stand DHI pyranometer with shadow ring): C = Cleaning · R = Shadow ring alignment · B = Both (cleaning + ring). &nbsp; <span class="sw" style="border-top-color:#1baf7a;border-top-style:dotted"></span><b>Dotted (T:)</b> = Suntracker-EKO tab: F = fix/alignment · ! = issue reported · S/X/M = start/stop/relocation.</div>';
+}
+
+async function init(){
+  try { LOG = await getJSON('data/logbook.json'); } catch(e){ LOG = null; }
+  try { INDEX = await getJSON('data/index.json'); } catch(e){ INDEX = {dates:[]}; }
+  setupPicker();
+  document.getElementById('btn-day').onclick = () => setView('day');
+  document.getElementById('btn-week').onclick = () => setView('week');
+  document.getElementById('btn-long').onclick = () => setView('long');
+  document.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { spInst = b.dataset.sp; document.querySelectorAll('[data-sp]').forEach(x => x.classList.toggle('active', x === b)); renderSpectral(); });
+  document.querySelectorAll('[data-xp]').forEach(b => b.onclick = () => { xpMode = b.dataset.xp; document.querySelectorAll('[data-xp]').forEach(x => x.classList.toggle('active', x === b)); renderXP(); });
+  if (INDEX.dates.length) { CUR = INDEX.dates[INDEX.dates.length-1]; syncPicker(); await loadDay(CUR); }
+  else document.getElementById('counts').innerHTML = '<p style="grid-column:1/-1;color:var(--ink-soft)">No data yet — run scripts/backfill.py.</p>';
+}
+
+/* ------------------------------ DATE PICKER ------------------------------ */
+let CUR = null, VIEW = 'day', LTMONTH = 'all';
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const datesIn = prefix => INDEX.dates.filter(d => d.startsWith(prefix));
+function setupPicker(){
+  const y = document.getElementById('sel-year'), m = document.getElementById('sel-month'), d = document.getElementById('sel-day');
+  y.onchange = () => {   // keep the same month/day if that year has it, else the last day with data
+    const want = y.value + CUR.slice(4);
+    if (VIEW === 'long') { const ys = datesIn(y.value); CUR = INDEX.dates.includes(want) ? want : ys[ys.length-1]; LTMONTH = 'all'; }
+    else { const ys = datesIn(y.value); CUR = INDEX.dates.includes(want) ? want : (datesIn(y.value + CUR.slice(4,7)).slice(-1)[0] || ys[ys.length-1]); }
+    syncPicker(); refreshView();
+  };
+  m.onchange = () => {
+    if (VIEW === 'long') { LTMONTH = m.value; if (m.value !== 'all') { const ms = datesIn(`${y.value}-${m.value}`); if (!CUR.startsWith(`${y.value}-${m.value}`)) CUR = ms[ms.length-1]; } syncPicker(); refreshView(); return; }
+    const ms = datesIn(`${y.value}-${m.value}`), want = `${y.value}-${m.value}-${CUR.slice(8)}`;
+    CUR = INDEX.dates.includes(want) ? want : ms[ms.length-1];
+    syncPicker(); refreshView();
+  };
+  d.onchange = () => { CUR = d.value; syncPicker(); refreshView(); };
+  document.getElementById('btn-prev').onclick = () => step(-1);
+  document.getElementById('btn-next').onclick = () => step(+1);
+}
+function step(k){
+  if (VIEW === 'long') {   // move one month (or one year when "All months")
+    const opts = [...document.getElementById(LTMONTH === 'all' ? 'sel-year' : 'sel-month').options].map(o => o.value).filter(v => v !== 'all');
+    const sel = document.getElementById(LTMONTH === 'all' ? 'sel-year' : 'sel-month'), i = opts.indexOf(sel.value) + k;
+    if (i >= 0 && i < opts.length) { sel.value = opts[i]; sel.onchange(); }
+    return;
+  }
+  const i = INDEX.dates.indexOf(CUR) + k;
+  if (i >= 0 && i < INDEX.dates.length) { CUR = INDEX.dates[i]; syncPicker(); refreshView(); }
+}
+function syncPicker(){
+  if (!CUR) return;
+  const y = document.getElementById('sel-year'), m = document.getElementById('sel-month'), d = document.getElementById('sel-day');
+  const yr = CUR.slice(0,4), mo = CUR.slice(5,7);
+  y.innerHTML = (INDEX.years || [...new Set(INDEX.dates.map(x => x.slice(0,4)))]).slice().reverse().map(v => `<option value="${v}">${v}</option>`).join('');
+  y.value = yr;
+  const months = [...new Set(datesIn(yr).map(x => x.slice(5,7)))];
+  m.innerHTML = (VIEW === 'long' ? '<option value="all">All months</option>' : '') + months.map(v => `<option value="${v}">${MONTHS[+v-1]} (${datesIn(yr + '-' + v).length} d)</option>`).join('');
+  m.value = VIEW === 'long' ? LTMONTH : mo;
+  d.innerHTML = datesIn(`${yr}-${mo}`).map(v => `<option value="${v}">${v.slice(8)}</option>`).join('');
+  d.value = CUR;
+  document.getElementById('day-wrap').classList.toggle('hidden', VIEW === 'long');
+  const i = INDEX.dates.indexOf(CUR);
+  if (VIEW === 'long') {
+    const sel = LTMONTH === 'all' ? y : m, opts = [...sel.options].map(o => o.value).filter(v => v !== 'all'), j = opts.indexOf(sel.value);
+    document.getElementById('btn-prev').disabled = j <= 0; document.getElementById('btn-next').disabled = j >= opts.length - 1;
+    document.getElementById('btn-prev').title = LTMONTH === 'all' ? 'previous year' : 'previous month';
+    document.getElementById('btn-next').title = LTMONTH === 'all' ? 'next year' : 'next month';
+  } else {
+    document.getElementById('btn-prev').disabled = i <= 0; document.getElementById('btn-next').disabled = i >= INDEX.dates.length - 1;
+    document.getElementById('btn-prev').title = 'previous day with data'; document.getElementById('btn-next').title = 'next day with data';
+  }
+}
+function refreshView(){
+  if (VIEW === 'week') loadWeek(); else if (VIEW === 'long') loadLong(); else if (!DAY || DAY.date !== CUR) loadDay(CUR); else renderCounts(DAY.counts, DAY.generated_at, DAY.date);
+}
+
+function setView(v){
+  ['day','week','long'].forEach(k => {
+    document.getElementById('btn-' + k).classList.toggle('active', v === k);
+    document.getElementById(k + '-view').classList.toggle('hidden', v !== k);
+  });
+  VIEW = v;
+  document.getElementById('counts').classList.toggle('hidden', v === 'long');
+  syncPicker();
+  refreshView();
+}
+
+function renderCounts(counts, gen, label){
+  document.getElementById('counts').innerHTML = ['OK','WARNING','FAULTY','OFFLINE'].map(s =>
+    `<div class="card count-card ${s}"><div class="n">${counts[s] ?? 0}</div><div class="label">${s}</div></div>`).join('');
+  document.getElementById('generated-at').textContent = 'Generated ' + new Date(gen).toISOString().slice(0,16).replace('T',' ') + ' UTC';
+  document.getElementById('window-label').textContent = label || '';
+}
+
+/* ------------------------------ DAY ------------------------------ */
+async function loadDay(date){
+  DAY = await getJSON(`data/days/${date}.json`);
+  DAY.instruments.forEach((x,i) => colorOf[x.id] = COLORS[i % COLORS.length]);
+  renderCounts(DAY.counts, DAY.generated_at, '');
+  renderSky(); renderMaintStatus(); renderTS(); renderDayLogbook(); renderTable(); renderBSRN(); renderXP(); renderSpectral();
+  if (selected && DAY.instruments.find(x => x.id === selected)) showDetail(selected); else document.getElementById('detail').classList.remove('open');
+}
+
+function renderSky(){
+  const s = DAY.sky || {}, c = DAY.closure || {}, st = DAY.station || {};
+  const tiles = [
+    [fmt(s.ghi_kwh_m2,2), 'GHI kWh/m²'], [s.clearness_pct != null ? s.clearness_pct + '%' : '—', 'of clear-sky GHI'],
+    [s.clear_minutes ?? '—', 'clear-sky minutes'], [fmt(s.max_dni_wm2,0), 'max DNI W/m²'],
+    [c.median_ratio != null ? c.median_ratio.toFixed(3) : '—', '(DNI·cosZ+DHI) ÷ GHI measured'],
+    [c.pct_within_8 != null ? c.pct_within_8 + '%' : '—', 'within BSRN ±8% closure'],
+    [st.usability ? st.usability.usable_pct + '%' : '—', 'usable sun-up data (IEA T16 rules)' + (st.usability && st.usability.day_excluded ? ' — DAY EXCLUDED' : '')]
+  ];
+  document.getElementById('sky-tiles').innerHTML = tiles.map(t => `<div class="tile"><div class="v">${t[0]}</div><div class="l">${t[1]}</div></div>`).join('');
+  const d = st.closure_diagnosis, r = st.closure_regression;
+  let txt = '';
+  if (r) txt += `Component regression GHI = b₁·DNI·cosZ + b₂·DHI: b₁ = ${r.b_direct.toFixed(3)}, b₂ = ${r.b_diffuse.toFixed(3)} (condition ${r.condition}). `;
+  if (d) txt += d.verdict === 'consistent' ? 'GHI, DNI and DHI are mutually consistent with their normal behaviour.' :
+               d.suspect ? `<b>Diagnosis: ${d.verdict}</b> (b₁ ${sgn(d.d_direct_pct)}%, b₂ ${sgn(d.d_diffuse_pct)}% vs normal).` : 'Change vs normal is ambiguous.';
+  else if (r) txt += 'Not enough variety of sky conditions today to separate the three components.';
+  document.getElementById('closure-diag').innerHTML = txt;
+}
+
+function series(name){ return (DAY.timeseries.series[name] || []); }
+function xy(name){ const t = DAY.timeseries.t, v = series(name); return t.map((x,i) => ({x, y: v[i]})).filter(p => p.y !== null && p.y !== undefined); }
+
+function renderFigs(){
+  Object.entries(FIGS).forEach(([fig, defs]) => {
+    const avail = defs.filter(d => (DAY.timeseries.series[d.k] || []).some(v => v != null));
+    figState[fig] = figState[fig] || Object.fromEntries(defs.map(d => [d.k, d.on]));
+    let ci = 0;
+    // colours from the full list, so each series keeps the same colour on every day
+    const col = {}; defs.forEach(d => { col[d.k] = d.style === 'cs' ? '#8b958e' : d.style === 'mc' ? '#7a3e9d' : FIG_COLORS[ci++ % FIG_COLORS.length]; });
+    const has = new Set(avail.map(d => d.k));
+    const dash = s => s === 'c' ? [6,3] : s === 's' ? [2,2] : s === 'cs' ? [4,4] : s === 'mc' ? [10,4] : [];
+    const tk = document.getElementById('tk-' + fig);
+    // every series is always listed; series without data on this day are greyed and marked
+    tk.innerHTML = defs.map(d => `<label${has.has(d.k) ? '' : ' style="opacity:.5" title="No data for this series on this day"'}><input type="checkbox" data-fig="${fig}" data-k="${d.k}" ${figState[fig][d.k] ? 'checked' : ''}><span class="ln" style="border-top-color:${col[d.k]};border-top-style:${d.style==='m'?'solid':d.style==='s'?'dotted':'dashed'}"></span>${d.label}${has.has(d.k) ? '' : ' <i>— no data this day</i>'}</label>`).join('')
+      + (avail.length ? '' : '<div class="sub">No data for this component today.</div>');
+    tk.querySelectorAll('input').forEach(inp => inp.onchange = () => { figState[fig][inp.dataset.k] = inp.checked; renderFigs(); });
+    const ds = avail.filter(d => figState[fig][d.k]).map(d => ({label: d.label, data: xy(d.k), borderColor: col[d.k], backgroundColor: col[d.k],
+      borderWidth: d.style === 'm' ? 1.8 : 1.5, borderDash: dash(d.style), pointRadius: 0, tension: .15}));
+    const o = baseOpts('W/m²'); o.plugins.legend.display = false;
+    withEvents(o, dayEvents(DAY.date).map(evItem));
+    mk('fig-' + fig, {type:'line', data:{datasets: ds}, options: o});
+  });
+  document.getElementById('ts-sub').textContent = DAY.date;
+}
+
+function renderTS(){ renderFigs(); }
+function renderTS_old(){
+  const ds = [];
+  DAY.instruments.filter(x => GROUPS[grp](x.quantity) && x.status !== 'OFFLINE').forEach(x => {
+    ds.push({label: x.name, data: xy(x.id), borderColor: colorOf[x.id], backgroundColor: colorOf[x.id], borderWidth: 1.6, pointRadius: 0, tension: .15});
+  });
+  if (grp !== 'direct') ds.push({label:'Clear-sky GHI (SPECTRL2)', data: xy('ghi_cs'), borderColor:'#8b958e', borderDash:[4,4], borderWidth:1.2, pointRadius:0});
+  if (grp === 'direct') ds.push({label:'Clear-sky DNI (SPECTRL2)', data: xy('dni_cs'), borderColor:'#8b958e', borderDash:[4,4], borderWidth:1.2, pointRadius:0});
+  mk('ts-all', {type:'line', data:{datasets:ds}, options: baseOpts('W/m²')});
+  document.getElementById('ts-sub').textContent = DAY.date;
+}
+
+function devClass(dev, x){
+  if (dev == null) return '';
+  const lvl = (x.reasons || []).find(r => r.text.includes('ratio to reference'));
+  return lvl ? (lvl.level === 'FAULTY' ? 'bad' : lvl.level === 'WARNING' ? 'warn' : '') : '';
+}
+
+function renderTable(){
+  const rows = DAY.instruments.slice().sort((a,b) => (STATUS_ORDER[a.status]-STATUS_ORDER[b.status]));
+  document.getElementById('inst-body').innerHTML = rows.map(x => {
+    const m = x.metrics, cl = x.compare_label || ['instrument','reference'];
+    return `<tr class="click ${x.id===selected?'sel':''}" data-id="${x.id}">
+      <td><span class="pill ${x.status}">${x.status}</span></td>
+      <td><span class="swatch" style="background:${colorOf[x.id]}"></span>${x.name}<div class="sub">${x.model || ''}</div></td>
+      <td style="font-size:12px;">${cl[0]}<div class="sub">÷ ${cl[1]}</div></td>
+      <td class="num">${fmt(m.display_ratio,3)}<div class="sub">${m.ratio_mode || ''}</div></td>
+      <td class="num">${fmt(m.display_normal,3)}</td>
+      <td class="num ${devClass(m.deviation_pct, x)}">${m.display_deviation_pct != null ? sgn(m.display_deviation_pct) + '%' : '—'}</td>
+      <td class="num">${m.ampm_display_pct != null ? sgn(m.ampm_display_pct) + '%' : '—'}</td>
+      <td class="num">${fmt(m.night_mean_wm2)}</td>
+      <td class="num">${fmt(m.r2,3)}</td>
+      <td class="num">${fmt(m.rmse_wm2)}</td>
+      <td class="num ${m.completeness_pct < 95 ? (m.completeness_pct < 50 ? 'bad':'warn') : ''}">${fmt(m.completeness_pct,0)}%</td>
+      <td class="num">${m.last_record ? (m.last_record.slice(0,10) > DAY.date ? '24:00' : m.last_record.slice(11,16)) : '—'}</td></tr>`;
+  }).join('');
+  document.querySelectorAll('#inst-body tr').forEach(tr => tr.onclick = () => showDetail(tr.dataset.id));
+}
+function DAY_BASE(x){ const m = x.metrics; return (m.ratio_clear && m.deviation_pct != null) ? m.ratio_clear / (1 + m.deviation_pct/100) : null; }
+
+function showDetail(id){
+  selected = id;
+  const x = DAY.instruments.find(i => i.id === id), m = x.metrics;
+  document.querySelectorAll('#inst-body tr').forEach(tr => tr.classList.toggle('sel', tr.dataset.id === id));
+  const det = document.getElementById('detail'); det.classList.add('open');
+  document.getElementById('d-name').textContent = x.name;
+  document.getElementById('d-sub').textContent = `${x.model || 'model —'} · serial ${x.serial || '—'} · reference: ${refLabel(x.reference)} · daily total ${fmt(m.daily_irradiation_kwh_m2,2)} kWh/m² · clear minutes AM ${m.clear_am}, PM ${m.clear_pm}` + (m.temp_mean_c != null ? ` · sensor ${m.temp_min_c}–${m.temp_max_c} °C` : '') + (m.logger_battery_v != null ? ` · logger ${m.logger_battery_v} V` : '');
+  const rs = (x.reasons || []).slice().sort((a,b) => ({FAULTY:0,OFFLINE:0,WARNING:1,INFO:2}[a.level] - ({FAULTY:0,OFFLINE:0,WARNING:1,INFO:2}[b.level])));
+  document.getElementById('d-reasons').innerHTML = rs.length ? rs.map(r => `<li><span class="pill ${r.level}">${r.level}</span><div>${r.text}${r.action ? `<div class="act">→ ${r.action}</div>` : ''}</div></li>`).join('')
+    : '<li><span class="pill OK">OK</span><div>All checks passed.</div></li>';
+
+  const sw = document.getElementById('d-spectral'), sm = m.spectral;
+  if (sm && sm.share_uv_ratio != null) {
+    sw.classList.remove('hidden');
+    const cell = (v,l,s) => `<div class="card tile" style="padding:.6rem .8rem"><div class="v" style="font-size:1.05rem">${v}</div><div class="l">${l}${s ? `<div class="sub">${s}</div>` : ''}</div></div>`;
+    sw.innerHTML = `<div class="chart-title"><span>Spectral QC (${sm.spectral_sample})</span></div><div class="spec-grid">` +
+      cell(sm.share_uv_ratio.toFixed(3), 'UV 300–400 share, measured / model', `measured ${(100*sm.share_uv_meas).toFixed(1)}% · model ${(100*sm.share_uv_model).toFixed(1)}%`) +
+      cell(sm.share_vis_ratio.toFixed(3), 'VIS 400–700 share, measured / model', `measured ${(100*sm.share_vis_meas).toFixed(1)}% · model ${(100*sm.share_vis_model).toFixed(1)}%`) +
+      cell(sm.share_nir_ratio.toFixed(3), 'NIR 700–1100 share, measured / model', `measured ${(100*sm.share_nir_meas).toFixed(1)}% · model ${(100*sm.share_nir_model).toFixed(1)}%`) +
+      cell(sm.closure_violation_pct != null ? sm.closure_violation_pct + '%' : '—', 'spectral DNI·cosZ > global', 'per band, should be 0') +
+      cell(sm.o2a_nm.toFixed(2) + ' nm', 'O₂-A absorption minimum', `spread ±${sm.o2a_nm_iqr} nm · literature ≈ 761–762 nm at 7 nm FWHM`) +
+      cell(sm.h2o_nm.toFixed(2) + ' nm', 'H₂O absorption minimum', `spread ±${sm.h2o_nm_iqr} nm`) +
+      cell(sm.negative_pct + '%', 'negative spectral values (day)', 'dark / stray-light') +
+      cell(sm.dark_mean_wm2 != null ? sm.dark_mean_wm2.toFixed(3) : '—', 'night signal W/m²', 'dark correction') + '</div>';
+  } else sw.classList.add('hidden');
+
+  const refKey = 'ref:' + x.reference;
+  const col = colorOf[id], cl = x.compare_label || ['instrument','reference'];
+  // the MEASURED instrument is always the reference (denominator / x-axis)
+  let Mk, Xk;
+  if (x.display_inverted) { Mk = id; Xk = refKey; }
+  else if (x.quantity === 'spectral_ghi') { Mk = 'GHI'; Xk = id + '__bb'; }
+  else if (x.quantity === 'spectral_dni') { Mk = 'DNI_MS57'; Xk = id + '__bb'; }
+  else { Mk = refKey; Xk = id; }
+  document.getElementById('d-ts-title').textContent = `${cl[0]} vs ${cl[1]} (reference)`;
+  const evItems = dayEvents(DAY.date).map(evItem);   // all roof activities: instruments share one platform
+  mk('d-ts', {type:'line', data:{datasets:[
+    {label: cl[1] + ' — MEASURED reference', data: xy(Mk), borderColor:'#1b2420', borderWidth:1.8, pointRadius:0, tension:.15},
+    {label: cl[0], data: xy(Xk), borderColor: col, borderDash: x.display_inverted ? [5,3] : [], borderWidth:1.6, pointRadius:0, tension:.15}
+  ]}, options: withEvents(baseOpts('W/m²'), evItems)});
+
+  const t = DAY.timeseries.t, M = series(Mk), X = series(Xk), cf = series('clear_frac'), z = series('zenith');
+  const pts = [];
+  t.forEach((tt,i) => { if (M[i] != null && X[i] != null && M[i] > 50 && z[i] < 80) pts.push({x:tt, y:X[i]/M[i], clear: cf[i] > .5}); });
+  const base = m.display_normal;
+  const tolW = ({strict:3, loose:6, rough:10})[x.tolerance || guessTol(x)] / 100;
+  const ds = [
+    {label:'Clear-sky', data: pts.filter(p => p.clear), showLine:false, pointRadius:3, backgroundColor: col, borderColor: col},
+    {label:'Cloudy', data: pts.filter(p => !p.clear), showLine:false, pointRadius:3, backgroundColor:'rgba(0,0,0,0)', borderColor: col, borderWidth:1}
+  ];
+  if (base) {
+    const x0 = t[0], x1 = t[t.length-1];
+    ds.push({label:'Normal ± warning', data:[{x:x0,y:base*(1+tolW)},{x:x1,y:base*(1+tolW)}], borderColor:'rgba(0,0,0,0)', backgroundColor:'rgba(47,109,79,0.10)', pointRadius:0, fill:'+1', showLine:true});
+    ds.push({label:'_lo', data:[{x:x0,y:base*(1-tolW)},{x:x1,y:base*(1-tolW)}], borderColor:'rgba(0,0,0,0)', pointRadius:0, showLine:true});
+    ds.push({label:'Normal ratio', data:[{x:x0,y:base},{x:x1,y:base}], borderColor:'#2f6d4f', borderDash:[4,4], borderWidth:1.2, pointRadius:0, showLine:true});
+  }
+  const o = baseOpts(`${cl[0].split(' [')[0]} ÷ ${cl[1].split(' [')[0]}`); o.interaction = {mode:'nearest', intersect:false};
+  o.plugins.legend.labels.filter = it => !it.text.startsWith('_');
+  withEvents(o, evItems);
+  mk('d-ratio', {type:'scatter', data:{datasets:ds}, options:o});
+
+  const sc = []; t.forEach((tt,i) => { if (M[i] != null && X[i] != null && z[i] < 85) sc.push({x:M[i], y:X[i]}); });
+  const mx = Math.max(10, ...sc.map(p => Math.max(p.x, p.y)));
+  const so = baseOpts('', false); so.scales.x.title = {display:true, text: cl[1] + ' (MEASURED reference) W/m²'}; so.scales.y.title = {display:true, text: cl[0].split(' [')[0] + ' W/m²'};
+  so.plugins.tooltip.callbacks = {label: c => `reference ${c.parsed.x.toFixed(0)} · compared ${c.parsed.y.toFixed(0)} W/m²`};
+  mk('d-scatter', {type:'scatter', data:{datasets:[
+    {label: cl[0], data: sc, pointRadius:2.5, backgroundColor: col},
+    {label:'1:1', data:[{x:0,y:0},{x:mx,y:mx}], showLine:true, borderColor:'#8b958e', borderDash:[4,4], pointRadius:0}
+  ]}, options: so});
+
+  const spec = (DAY.peak_spectra || {})[x.source];
+  const wrap = document.getElementById('d-spec-wrap');
+  if (spec) {
+    wrap.classList.remove('hidden');
+    document.getElementById('d-spec-title').textContent = `Spectrum at peak irradiance (${spec.time.slice(11,16)} UTC)`;
+    const sp = baseOpts('W/m²/µm', false); sp.scales.x.title = {display:true, text:'Wavelength nm'}; sp.scales.x.min = 300; sp.scales.x.max = 1100;
+    sp.plugins.tooltip.callbacks = {title: it => it[0].parsed.x + ' nm'};
+    const sds = [{label: 'Measured', data: spec.wavelength_nm.map((w,i) => ({x:w, y:spec.irradiance_w_m2_um[i]})), borderColor: col, borderWidth:1.6, pointRadius:0}];
+    if (spec.model_clear_sky_w_m2_um) sds.push({label: 'SPECTRL2 clear-sky model, same minute' + (spec.clear_at_time ? '' : ' (sky was not clear)'), data: spec.wavelength_nm.map((w,i) => ({x:w, y:spec.model_clear_sky_w_m2_um[i]})), borderColor:'#8b958e', borderDash:[4,4], borderWidth:1.3, pointRadius:0});
+    mk('d-spec', {type:'line', data:{datasets: sds}, options: sp});
+  } else {
+    wrap.classList.add('hidden');
+  }
+  det.scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+function guessTol(x){ return ['GHI','DNI_MS57'].includes(x.id) ? 'strict' : (x.id === 'DIRECT_SS' ? 'rough' : 'loose'); }
+
+const TEST_SRC = {
+  'PPL':          'BSRN QC V2.0 (Long & Dutton 2010)',
+  'ERL':          'BSRN QC V2.0 (Long & Dutton 2010)',
+  'Closure':      'BSRN QC V2.0 (Long & Dutton 2010)',
+  'Diffuse ratio':'BSRN QC V2.0 (Long & Dutton 2010)',
+  'Kn < Kt':      'IEA PVPS T16 (Forstinger et al. 2021), after Geuder et al. 2015',
+  'Kn max':       'IEA PVPS T16 (Forstinger et al. 2021), after Geuder et al. 2015',
+  'Kt max':       'IEA PVPS T16 (Forstinger et al. 2021), after Geuder et al. 2015',
+  'K–Kt':         'IEA PVPS T16 (Forstinger et al. 2021)',
+  'Tracker-off':  'IEA PVPS T16 (Forstinger et al. 2021)',
+  'Usable':       'IEA PVPS T16 (Forstinger et al. 2021, §2.9)'
+};
+function testSource(t){ if (t.source) return t.source; const k = Object.keys(TEST_SRC).find(k => (t.test || t).startsWith(k)); return k ? TEST_SRC[k] : ''; }
+function renderBSRN(){
+  const tests = (DAY.station && DAY.station.bsrn_tests) || [];
+  document.getElementById('bsrn-body').innerHTML = tests.map(t => {
+    const p = t.pct_fail, st = p == null ? 'INFO' : p >= 5 ? 'FAULTY' : p >= 1 ? 'WARNING' : 'OK';
+    return `<tr><td><span class="pill ${st}">${p == null ? 'N/A' : st}</span></td><td>${t.test}<div class="sub">${t.group}</div></td><td class="sub">${t.description}</td><td class="sub">${testSource(t)}</td><td class="num">${t.n}</td><td class="num">${p == null ? '—' : p.toFixed(2) + '%'}</td></tr>`;
+  }).join('');
+}
+
+function renderXP(){
+  if (!DAY) return;
+  const t = DAY.timeseries.t, az = series('azimuth'), z = series('zenith');
+  let ds = [], o, note = '';
+  if (xpMode === 'closure' || xpMode === 'zenith') {
+    const cd = series('closure_dev_pct'), cf = series('clear_frac');
+    const byZ = xpMode === 'zenith';
+    const pts = []; t.forEach((tt,i) => { if (cd[i] != null) pts.push({x: byZ ? z[i] : az[i], y: cd[i], c: cf[i] > .5}); });
+    ds = [{label:'Clear-sky', data: pts.filter(p=>p.c), backgroundColor:'#2a78d6', pointRadius:3},
+          {label:'Cloudy', data: pts.filter(p=>!p.c), backgroundColor:'rgba(0,0,0,0)', borderColor:'#2a78d6', pointRadius:3, borderWidth:1}];
+    // BSRN limits |GHI/(DNI·cosZ+DHI) − 1| ≤ 8 % (SZA<75) / 15 % (75–93) expressed as (DNI·cosZ+DHI)/GHI − 1
+    if (byZ) {
+      ds.push({label:'BSRN closure limits', data:[{x:0,y:8.7},{x:75,y:8.7},{x:75,y:17.6},{x:93,y:17.6}], showLine:true, borderColor:'#8a2f24', borderDash:[4,4], pointRadius:0, stepped:false});
+      ds.push({label:'_l', data:[{x:0,y:-7.4},{x:75,y:-7.4},{x:75,y:-13.0},{x:93,y:-13.0}], showLine:true, borderColor:'#8a2f24', borderDash:[4,4], pointRadius:0});
+    } else {
+      ds.push({label:'BSRN ±8% (SZA<75°)', data:[{x:90,y:8.7},{x:270,y:8.7}], showLine:true, borderColor:'#8a2f24', borderDash:[4,4], pointRadius:0});
+      ds.push({label:'_l', data:[{x:90,y:-7.4},{x:270,y:-7.4}], showLine:true, borderColor:'#8a2f24', borderDash:[4,4], pointRadius:0});
+    }
+    o = baseOpts('(DNI·cosZ+DHI) ÷ GHI measured − 1 (%)', false);
+    o.scales.x.title = {display:true, text: byZ ? 'Solar zenith °' : 'Solar azimuth °'};
+    if (byZ) { o.scales.x.min = 50; o.scales.x.max = 93; }
+    note = byZ ? 'Closure vs sun height: a trend with zenith (larger deviation at low sun) points to the cosine response or levelling of the GHI pyranometer. Reference = measured GHI.'
+               : 'Closure vs solar azimuth: a slope or a bump on one side of 180° means levelling, azimuth-dependent cosine error or shading. Reference = measured GHI.';
+  } else if (xpMode === 'kkt') {
+    const kt = series('kt'), k = series('k');
+    const pts = []; t.forEach((tt,i) => { if (kt[i] != null && k[i] != null) pts.push({x: kt[i], y: k[i]}); });
+    ds = [{label:'5-min points', data: pts, backgroundColor:'#6250d6', pointRadius:3},
+          {label:'K–Kt limit (K < 0.96 for Kt > 0.6)', data:[{x:.6,y:.96},{x:1.35,y:.96}], showLine:true, borderColor:'#8a2f24', borderDash:[4,4], pointRadius:0}];
+    o = baseOpts('K = DHI / GHI', false); o.scales.x.title = {display:true, text:'Kt = GHI / extraterrestrial'}; o.scales.x.min = 0; o.scales.x.max = 1.4; o.scales.y.min = 0; o.scales.y.max = 1.2;
+    note = 'K-space: points should form the usual curved cloud. Points top-right (clear sky but K ≈ 1) mean the shading ball is not shading.';
+  } else {
+    const g = series('GHI');
+    const am = {}, pm = {};
+    t.forEach((tt,i) => { if (g[i] == null || z[i] > 85) return; const key = Math.round(z[i]); (az[i] < 180 ? am : pm)[key] = g[i]; });
+    const pts = Object.keys(am).filter(k => pm[k] != null).map(k => ({x: am[k], y: pm[k], z: +k}));
+    const mx = Math.max(10, ...pts.map(p => Math.max(p.x,p.y)));
+    ds = [{label:'Same solar zenith, morning vs afternoon', data: pts, backgroundColor:'#eb6834', pointRadius:3.5},
+          {label:'1:1', data:[{x:0,y:0},{x:mx,y:mx}], showLine:true, borderColor:'#8b958e', borderDash:[4,4], pointRadius:0}];
+    o = baseOpts('GHI afternoon W/m²', false); o.scales.x.title = {display:true, text:'GHI morning W/m²'};
+    note = 'On a clear day the points sit on the 1:1 line. A systematic offset on clear days means levelling error or a timestamp shift.';
+  }
+  o.plugins.legend.labels.filter = it => !it.text.startsWith('_');
+  o.interaction = {mode:'nearest', intersect:false};
+  mk('xp', {type:'scatter', data:{datasets:ds}, options:o});
+  document.getElementById('xp-note').textContent = note;
+}
+
+
+/* ------------------------------ SPECTRAL ------------------------------ */
+const HOUR_COLORS = ['#2a78d6','#eb6834','#1baf7a','#6250d6','#e87ba4','#eda100','#008300','#e34948','#52514e'];
+function renderSpectral(){
+  const S = (DAY.spectral || {})[spInst];
+  const wrapOff = !S || !S.hourly || !S.hourly.length;
+  if (wrapOff) { ['sp-hourly','sp-ratio','sp-fixed'].forEach(id => { if (charts[id]) { charts[id].destroy(); delete charts[id]; } });
+    document.getElementById('tk-spec').innerHTML = '<span class="sub">No spectral data for this instrument today.</span>'; document.getElementById('tk-fixed').innerHTML=''; drawHeat(null); return; }
+  const wl = S.wavelength_nm;
+  // default: three hours around noon
+  const key = DAY.date + spInst;
+  if (!spHours[key]) { const hs = S.hourly.map(h => h.time); const mid = Math.floor(hs.length/2); spHours[key] = Object.fromEntries(hs.map((t,i) => [t, Math.abs(i-mid) <= 1 && i % 1 === 0 && (i === mid || i === mid-2 || i === mid+2 || hs.length < 4)])); spHours[key][hs[mid]] = true; if (hs[mid-2]) spHours[key][hs[mid-2]] = true; if (hs[mid+2]) spHours[key][hs[mid+2]] = true; }
+  const st = spHours[key];
+  const tk = document.getElementById('tk-spec');
+  tk.innerHTML = S.hourly.map((h,i) => `<label><input type="checkbox" data-h="${h.time}" ${st[h.time] ? 'checked':''}><span class="ln" style="border-top-color:${HOUR_COLORS[i%HOUR_COLORS.length]}"></span>${h.time}${h.clear ? ' ☀' : ''}</label>`).join('') +
+    (S.hourly[0].model ? `<label style="margin-left:8px"><input type="checkbox" id="sp-model" ${spModel ? 'checked':''}>show model</label>` : '');
+  tk.querySelectorAll('input[data-h]').forEach(inp => inp.onchange = () => { st[inp.dataset.h] = inp.checked; renderSpectral(); });
+  const mi = document.getElementById('sp-model'); if (mi) mi.onchange = () => { spModel = mi.checked; renderSpectral(); };
+  const ds = [];
+  S.hourly.forEach((h,i) => { if (!st[h.time]) return; const c = HOUR_COLORS[i%HOUR_COLORS.length];
+    ds.push({label: `${h.time} UTC measured (zenith ${h.zenith}°${h.clear?', clear':''})`, data: wl.map((w,j) => ({x:w, y:h.measured[j]})), borderColor:c, borderWidth:1.6, pointRadius:0});
+    if (spModel && h.model) ds.push({label: `${h.time} model`, data: wl.map((w,j) => ({x:w, y:h.model[j]})), borderColor:c, borderDash:[4,3], borderWidth:1.1, pointRadius:0}); });
+  const o = baseOpts('W/m²/µm', false); o.scales.x.min = 300; o.scales.x.max = 1100; o.scales.x.title = {display:true, text:'Wavelength nm'};
+  o.plugins.legend.display = false; o.plugins.tooltip.callbacks = {title: it => it[0].parsed.x + ' nm', label: c => `${c.dataset.label}: ${c.parsed.y.toFixed(0)}`};
+  mk('sp-hourly', {type:'line', data:{datasets:ds}, options:o});
+
+  // ratio
+  const R = S.clear_ratio;
+  if (R) {
+    const ro = baseOpts('measured / model', false); ro.scales.y.min = 0.4; ro.scales.y.max = 1.6; ro.scales.x.min = 300; ro.scales.x.max = 1100; ro.scales.x.title = {display:true, text:'Wavelength nm'};
+    ro.plugins.legend.labels.filter = it => !it.text.startsWith('_');
+    ro.plugins.tooltip.callbacks = {title: it => it[0].parsed.x + ' nm'};
+    mk('sp-ratio', {type:'line', data:{datasets:[
+      {label:'_p75', spanGaps:false, data: wl.map((w,j) => ({x:w, y:R.p75[j]})), borderColor:'rgba(0,0,0,0)', pointRadius:0, fill:'+1', backgroundColor:'rgba(42,120,214,0.15)'},
+      {label:'_p25', data: wl.map((w,j) => ({x:w, y:R.p25[j]})), borderColor:'rgba(0,0,0,0)', pointRadius:0},
+      {label:`Median of ${R.n} clear minutes (band = 25–75 %)`, data: wl.map((w,j) => ({x:w, y:R.median[j]})), borderColor:'#2a78d6', borderWidth:1.8, pointRadius:0},
+      {label:'1 = perfect agreement', data:[{x:300,y:1},{x:1100,y:1}], borderColor:'#8b958e', borderDash:[4,4], pointRadius:0}
+    ]}, options: ro});
+  } else if (charts['sp-ratio']) { charts['sp-ratio'].destroy(); delete charts['sp-ratio']; }
+  document.getElementById('sp-ratio-note').style.opacity = R ? 1 : .5;
+
+  // fixed wavelengths
+  const F = S.fixed, tf = document.getElementById('tk-fixed');
+  if (F) {
+    const keys = Object.keys(F.series);
+    tf.innerHTML = keys.map((k,i) => `<label><input type="checkbox" data-w="${k}" ${spFixed[k] ? 'checked':''}><span class="ln" style="border-top-color:${HOUR_COLORS[i%HOUR_COLORS.length]}"></span>${k} nm</label>`).join('');
+    tf.querySelectorAll('input').forEach(inp => inp.onchange = () => { spFixed[inp.dataset.w] = inp.checked; renderSpectral(); });
+    const fd = keys.filter(k => spFixed[k]).map(k => ({label: k + ' nm', data: F.t.map((t,j) => ({x:t, y:F.series[k][j]})).filter(p => p.y != null), borderColor: HOUR_COLORS[keys.indexOf(k)%HOUR_COLORS.length], borderWidth:1.5, pointRadius:0, tension:.15}));
+    const fo = baseOpts('W/m²/µm'); fo.plugins.legend.display = false; withEvents(fo, dayEvents(DAY.date).map(evItem));
+    mk('sp-fixed', {type:'line', data:{datasets: fd}, options: fo});
+  } else { tf.innerHTML = '<span class="sub">Not available for the calculated diffuse spectrum.</span>'; if (charts['sp-fixed']) { charts['sp-fixed'].destroy(); delete charts['sp-fixed']; } }
+  drawHeat(S.heatmap);
+}
+
+function drawHeat(H){
+  const cv = document.getElementById('sp-heat'), ctx = cv.getContext('2d');
+  const W = cv.clientWidth, Hh = cv.clientHeight, dpr = window.devicePixelRatio || 1;
+  cv.width = W*dpr; cv.height = Hh*dpr; ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,Hh);
+  ctx.font = '10.5px "IBM Plex Mono", monospace'; ctx.fillStyle = '#8b958e';
+  if (!H || !H.values.length) { ctx.fillText('Not available for this instrument.', 10, 20); return; }
+  const L = 48, B = 26, T = 6, Rm = 8, pw = W - L - Rm, ph = Hh - T - B;
+  const nT = H.t.length, nW = H.wavelength_nm.length;
+  let mx = 0; H.values.forEach(r => r.forEach(v => { if (v > mx) mx = v; }));
+  const ramp = v => { const a = Math.max(0, Math.min(1, v / (mx || 1))); // light -> dark blue (one hue)
+    const c0 = [234,241,250], c1 = [16,60,130]; return `rgb(${c0.map((c,i) => Math.round(c + (c1[i]-c)*a)).join(',')})`; };
+  const cw = pw / nT, chh = ph / nW;
+  for (let i = 0; i < nT; i++) for (let j = 0; j < nW; j++) { ctx.fillStyle = ramp(H.values[i][j]); ctx.fillRect(L + i*cw, T + ph - (j+1)*chh, Math.ceil(cw)+0.5, Math.ceil(chh)+0.5); }
+  ctx.fillStyle = '#4b564f';
+  [300,400,500,600,700,800,900,1000,1100].forEach(w => { const j = H.wavelength_nm.indexOf(w); if (j < 0 && w !== 1100) return; const y = T + ph - ((w-300)/800)*ph; ctx.fillText(w + '', 6, y + 3); });
+  const step = Math.max(1, Math.round(nT / 8));
+  for (let i = 0; i < nT; i += step) ctx.fillText(H.t[i], L + i*cw, Hh - 8);
+  ctx.save(); ctx.translate(10, T + ph/2); ctx.restore();
+  cv.title = `max ${mx} W/m²/µm`;
+}
+
+
+/* ------------------------------ LONG TERM ------------------------------ */
+let LONG = null;
+const LONGY = {};
+function sliceLong(L, ym){   // keep only the columns of one month
+  const idx = L.dates.map((d,i) => d.startsWith(ym) ? i : -1).filter(i => i >= 0), pick = a => idx.map(i => a[i]);
+  const ins = {}; Object.entries(L.instruments).forEach(([k,v]) => ins[k] = Object.assign({}, v, {days: v.days.filter(d => d.date.startsWith(ym))}));
+  return Object.assign({}, L, {dates: pick(L.dates), sunrise_bin: pick(L.sunrise_bin), sunset_bin: pick(L.sunset_bin), usable_pct: pick(L.usable_pct),
+    heatmaps: Object.fromEntries(Object.entries(L.heatmaps).map(([k,v]) => [k, pick(v)])), instruments: ins});
+}
+async function loadLong(){
+  const yr = CUR.slice(0,4);
+  if (!LONGY[yr]) { try { LONGY[yr] = await getJSON(`data/longterm/${yr}.json`); } catch(e){ try { LONGY[yr] = await getJSON('data/longterm.json'); } catch(e2){ document.getElementById('lt-sub').textContent = 'No long-term file yet.'; return; } } }
+  LONG = LTMONTH === 'all' ? LONGY[yr] : sliceLong(LONGY[yr], `${yr}-${LTMONTH}`);
+  if (!LONG.dates.length) { document.getElementById('lt-sub').textContent = 'No data in this period.'; return; }
+  document.getElementById('lt-sub').textContent = `${LTMONTH === 'all' ? 'Year ' + yr : MONTHS[+LTMONTH-1] + ' ' + yr}: ${LONG.dates[0]} → ${LONG.dates[LONG.dates.length-1]} (${LONG.dates.length} days, ${LONG.usable_pct.filter(u => u != null).length} with data)`;
+  const seq = (v, mx) => { const a = Math.max(0, Math.min(1, v/mx)); const c0=[234,241,250], c1=[16,60,130]; return `rgb(${c0.map((c,i)=>Math.round(c+(c1[i]-c)*a)).join(',')})`; };
+  const div = v => { const a = Math.min(1, Math.abs(v)/8); const c = v < 0 ? [42,120,214] : [227,73,72]; return `rgb(${[0,1,2].map(i => Math.round(255 + (c[i]-255)*a)).join(',')})`; };
+  drawLongHeat('lt-closure', LONG.heatmaps.closure, div, '%');
+  const mg = Math.max(100, ...LONG.heatmaps.GHI.flat().filter(v => v != null));
+  const md = Math.max(100, ...LONG.heatmaps.DNI.flat().filter(v => v != null));
+  drawLongHeat('lt-ghi', LONG.heatmaps.GHI, v => seq(v, mg), 'W/m²');
+  drawLongHeat('lt-dni', LONG.heatmaps.DNI, v => seq(v, md), 'W/m²');
+  const sel = document.getElementById('lt-select'), ids = Object.keys(LONG.instruments);
+  if (!sel.options.length) { sel.innerHTML = ids.map(i => `<option value="${i}">${LONG.instruments[i].name}</option>`).join(''); sel.onchange = renderLongDev; }
+  renderLongDev();
+  mk('lt-usable', {type:'bar', data:{labels: LONG.dates.map(d => d.slice(5)), datasets:[{label:'usable %', data: LONG.usable_pct, backgroundColor: LONG.usable_pct.map(u => u == null ? '#ccc' : u < 70 ? '#8a2f24' : '#2f6d4f'), borderRadius:4, barPercentage:.7}]},
+    options:{responsive:true, maintainAspectRatio:false, animation:false, plugins:{legend:{display:false}}, scales:{y:{min:0, max:100, title:{display:true, text:'% of sun-up minutes'}, grid:{color:'#f0ece2'}}, x:{grid:{display:false}}}}});
+}
+function renderLongDev(){
+  const id = document.getElementById('lt-select').value, I = LONG.instruments[id], col = colorOf[id] || '#2a78d6';
+  const pts = I.days.map((d,i) => ({x:i, y:d.display_deviation_pct, clear: d.ratio_mode === 'clear-sky', date: d.date})).filter(p => p.y != null);
+  const o = baseOpts('% vs normal', false);
+  o.scales.x = {type:'linear', min:-.5, max: I.days.length - .5, ticks:{stepSize: Math.max(1, Math.round(I.days.length/10)), callback: v => (I.days[v] || {}).date?.slice(5) || ''}, grid:{display:false}};
+  o.plugins.tooltip.callbacks = {title: it => it[0].raw.date, label: c => `${sgn(c.parsed.y)}% (${c.raw.clear ? 'clear-sky' : 'whole-day'})`};
+  withEvents(o, windowEventItems(I.days.map(d => d.date)));
+  mk('lt-dev', {type:'scatter', data:{datasets:[
+    {label: (I.compare_label || ['',''])[0] + ' ÷ ' + (I.compare_label || ['',''])[1], data: pts, showLine:true, borderColor: col, borderWidth:1.6, pointRadius:4, pointBackgroundColor: pts.map(p => p.clear ? col : '#fff'), pointBorderColor: col},
+    {label:'Normal', data:[{x:-.5,y:0},{x:I.days.length-.5,y:0}], showLine:true, borderColor:'#8b958e', borderDash:[4,4], pointRadius:0}
+  ]}, options:o});
+}
+function drawLongHeat(id, M, colorFn, unit){
+  const cv = document.getElementById(id), ctx = cv.getContext('2d');
+  const W = cv.clientWidth, H = cv.clientHeight, dpr = window.devicePixelRatio || 1;
+  cv.width = W*dpr; cv.height = H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H);
+  ctx.font = '10.5px "IBM Plex Mono", monospace';
+  const L = 44, B = 26, T = 6, R = 8, pw = W-L-R, ph = H-T-B, nD = M.length, nB = LONG.bins.length;
+  const cw = pw / nD, ch = ph / nB;
+  for (let d = 0; d < nD; d++) for (let b = 0; b < nB; b++) { const v = M[d][b]; ctx.fillStyle = v == null ? '#f4f1e9' : colorFn(v); ctx.fillRect(L + d*cw, T + b*ch, Math.ceil(cw)+.5, Math.ceil(ch)+.5); }
+  ctx.strokeStyle = '#1b2420'; ctx.setLineDash([3,3]); ctx.lineWidth = 1;
+  [LONG.sunrise_bin, LONG.sunset_bin].forEach(arr => { ctx.beginPath(); arr.forEach((v,d) => { if (v == null) return; const x = L + (d+.5)*cw, y = T + v*ch; d === 0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y); }); ctx.stroke(); });
+  ctx.setLineDash([]); ctx.fillStyle = '#4b564f';
+  for (let b = 0; b < nB; b += 12) ctx.fillText(LONG.bins[b], 4, T + b*ch + 4);
+  const step = Math.max(1, Math.round(nD / 10));
+  for (let d = 0; d < nD; d += step) ctx.fillText(LONG.dates[d].slice(5), L + d*cw, H - 8);
+  cv.onmousemove = ev => { const r = cv.getBoundingClientRect(); const d = Math.floor((ev.clientX - r.left - L)/cw), b = Math.floor((ev.clientY - r.top - T)/ch);
+    cv.title = (d >= 0 && d < nD && b >= 0 && b < nB) ? `${LONG.dates[d]} ${LONG.bins[b]} UTC: ${M[d][b] == null ? 'no data' : M[d][b] + ' ' + unit}` : ''; };
+}
+
+/* ------------------------------ WEEK ------------------------------ */
+const WEEKS = {};
+async function loadWeek(){
+  if (!WEEKS[CUR]) { try { WEEKS[CUR] = await getJSON(`data/rollups/${CUR}.json`); } catch(e){ try { WEEKS[CUR] = await getJSON('data/last7.json'); } catch(e2){ document.getElementById('week-body').innerHTML = '<tr><td colspan="5">No 7-day rollup yet.</td></tr>'; return; } } }
+  WEEK = WEEKS[CUR];
+  WEEK.instruments.forEach((x,i) => colorOf[x.id] = colorOf[x.id] || COLORS[i % COLORS.length]);
+  renderCounts(WEEK.counts, WEEK.generated_at, `${WEEK.window_start} → ${WEEK.window_end} (${WEEK.days_included.length} days)`);
+  const rows = WEEK.instruments.slice().sort((a,b) => STATUS_ORDER[a.status]-STATUS_ORDER[b.status]);
+  document.getElementById('week-body').innerHTML = rows.map(x => {
+    const tr = x.trend || {};
+    const findings = (x.reasons || []).map(r => `<div><span class="pill ${r.level}">${r.level}</span> ${r.text}${r.action ? `<div class="sub">→ ${r.action}</div>` : ''}</div>`).join('') || '<span class="sub">—</span>';
+    return `<tr><td><span class="pill ${x.status}">${x.status}</span></td>
+      <td><span class="swatch" style="background:${colorOf[x.id]}"></span>${x.name}</td>
+      <td><div class="dots">${x.days.map(d => `<div class="dot ${d.status}" title="${d.date}: ${d.status}"></div>`).join('')}</div></td>
+      <td class="num">${tr.slope_pct_per_day != null ? sgn(tr.slope_pct_per_day,2) + ' %/day' : '—'}<div class="sub">${tr.clear_days ?? 0} clear days</div></td>
+      <td style="font-size:12.5px;">${findings}</td></tr>`;
+  }).join('');
+
+  const sel = document.getElementById('wk-select');
+  sel.innerHTML = WEEK.instruments.map(x => `<option value="${x.id}">${x.name}</option>`).join('');
+  sel.onchange = renderWeekDev; renderWeekDev();
+
+  const st = WEEK.station;
+  mk('wk-sky', {type:'bar', data:{labels: st.map(s => s.date.slice(5)), datasets:[
+    {label:'GHI measured kWh/m²', data: st.map(s => s.sky.ghi_kwh_m2), backgroundColor:'#2a78d6', borderRadius:4, barPercentage:.7},
+    {label:'Clear-sky GHI kWh/m²', data: st.map(s => s.sky.ghi_clear_kwh_m2), backgroundColor:'#c9c4b4', borderRadius:4, barPercentage:.7}
+  ]}, options:{responsive:true, maintainAspectRatio:false, animation:false, plugins:{legend:{position:'bottom', labels:{boxWidth:10}}},
+    scales:{y:{title:{display:true, text:'kWh/m²'}, grid:{color:'#f0ece2'}}, x:{grid:{display:false}}}}});
+
+  renderHeat(st);
+  const names = [...new Set(st.flatMap(s => Object.keys(s.tests || {})))];
+  document.getElementById('wk-tests').innerHTML = `<thead><tr><th>Test</th>${st.map(s => `<th>${s.date.slice(5)}</th>`).join('')}</tr></thead><tbody>` +
+    `<tr><td><b>Usable data</b><div class="sub">${TEST_SRC['Usable']}</div></td>${st.map(s => { const u = s.usability ? s.usability.usable_pct : null; return `<td class="num ${u != null && u < 70 ? 'bad' : ''}">${u == null ? '—' : u.toFixed(0) + '%'}</td>`; }).join('')}</tr>` +
+    names.map(n => `<tr><td>${n}<div class="sub">${testSource(n)}</div></td>${st.map(s => { const p = (s.tests||{})[n]; const c = p == null ? '' : p >= 5 ? 'bad' : p >= 1 ? 'warn' : ''; return `<td class="num ${c}">${p == null ? '—' : p.toFixed(1)}</td>`; }).join('')}</tr>`).join('') + '</tbody>';
+}
+
+function renderWeekDev(){
+  const id = document.getElementById('wk-select').value, x = WEEK.instruments.find(i => i.id === id), col = colorOf[id];
+  const pts = x.days.map((d,i) => ({x:i, y:d.display_deviation_pct, clear: d.ratio_mode === 'clear-sky', date:d.date})).filter(p => p.y != null);
+  const o = baseOpts('% vs normal', false);
+  o.scales.x = {type:'linear', min:-.5, max: x.days.length - .5, ticks:{stepSize:1, callback: v => (x.days[v] || {}).date?.slice(5) || ''}, grid:{display:false}};
+  o.plugins.tooltip.callbacks = {title: it => it[0].raw.date, label: c => `${sgn(c.parsed.y)}% (${c.raw.clear ? 'clear-sky' : 'whole-day'})`};
+  withEvents(o, windowEventItems(x.days.map(d => d.date)));
+  mk('wk-dev', {type:'scatter', data:{datasets:[
+    {label: x.name, data: pts, showLine:true, borderColor: col, borderWidth:2, pointRadius: 5,
+     pointBackgroundColor: pts.map(p => p.clear ? col : '#ffffff'), pointBorderColor: col},
+    {label:'Normal', data:[{x:-.5,y:0},{x:x.days.length-.5,y:0}], showLine:true, borderColor:'#8b958e', borderDash:[4,4], pointRadius:0}
+  ]}, options:o});
+}
+
+function renderHeat(st){
+  const hours = []; for (let h = 5; h <= 16; h++) hours.push(h);
+  const col = v => { if (v == null) return '#f0ece2'; const a = Math.min(1, Math.abs(v)/8);
+    return v < 0 ? `rgba(42,120,214,${0.12 + .75*a})` : `rgba(227,73,72,${0.12 + .75*a})`; };
+  let html = `<div class="heat" style="grid-template-columns:78px repeat(${hours.length},1fr);"><div></div>` + hours.map(h => `<div class="lab" style="justify-content:center">${String(h).padStart(2,'0')}h</div>`).join('');
+  st.forEach(s => { const ev = dayEvents(s.date); html += `<div class="lab" title="${ev.map(evTip).join('&#10;')}">${s.date.slice(5)}${ev.length ? ' <b style="color:#2a78d6">' + [...new Set(ev.map(e => EV_SHORT[e.kind]))].join(',') + '</b>' : ''}</div>` + hours.map(h => { const v = s.closure_by_hour?.[String(h)]; return `<div class="cell" style="background:${col(v)}" title="${s.date} ${h}:00 UTC: ${v == null ? 'no data' : sgn(v) + '%'}">${v == null ? '' : sgn(v,1)}</div>`; }).join(''); });
+  document.getElementById('heat').innerHTML = html + '</div>';
+}
+
+init();
+</script>
+</body>
+</html>
